@@ -1,0 +1,128 @@
+frontend/src/assets/brand.svg
+  s_cff755417a4fad::t_1aa60612314f78 1-10
+frontend/src/api/passenger.js
+  s_cff755417a4fad::t_76eb33c1d11a94 7-15
+frontend/src/components/SeatGrid.vue
+  s_cff755417a4fad::t_89fe2c6db787f7 279-282,301-302,312-313,323,343,474,483-485,492,503-506,565
+frontend/src/views/admin/RouteManageView.vue
+  s_cff755417a4fad::t_89fe2c6db787f7 548,656,685
+  s_cff755417a4fad::t_88d225cf64f8b0 77,81-90
+frontend/src/components/SparkIcon.vue
+  s_cff755417a4fad::t_4c459f8609947e 1-5
+frontend/src/views/admin/StatsView.vue
+  s_cff755417a4fad::t_89fe2c6db787f7 403-404,506
+frontend/src/stores/auth.js
+  s_cff755417a4fad::t_4c459f8609947e 26
+frontend/src/components/AiTripAssistant.vue
+  s_cff755417a4fad::t_4276f721180acd 2-11,13-25,27-30,32-34,36,38-41,43-47,49-52,54-55,59,61-63,66-70,72-82,87-88,90-106,112-119,122-123,126-128,131-135,138-146,149-157,159-161,164-165,171,180-189,194-197,199-203,206-210,212-213,215-221,224-230,232-233,235,237,243-278
+  s_cff755417a4fad::t_2bfa3fbee737de 31,37,56-58,107-110,158,162-163,166-170,172-179,190-193,222-223
+  s_cff755417a4fad::t_64bf1c63a48c80 35,89,198
+frontend/src/assets/campus-banner.svg
+  s_cff755417a4fad::t_1aa60612314f78 1-588
+frontend/src/components/RouteMapModal.vue
+  s_cff755417a4fad::t_89fe2c6db787f7 231,242-243,255,257,338-340,356,412,416,449,462-463,498-499,521,525,529,540,574
+  s_cff755417a4fad::t_65370b93bda511 95,203,282
+  s_cff755417a4fad::t_7f4ac5b1667a00 283
+frontend/src/router/index.js
+  s_cff755417a4fad::t_4c459f8609947e 5-7,28,33,41,47-53,65-66,70-73,81-86,91
+frontend/src/assets/transit-lines.svg
+  s_cff755417a4fad::t_1aa60612314f78 1-15
+frontend/src/styles/tokens.css
+  s_cff755417a4fad::t_89fe2c6db787f7 3,5-6,8-17,20-25,34-36,40-42,52-54,56-58,62-64,66-67,71-74,83-86,97-106,111-122
+frontend/src/views/admin/RefundManageView.vue
+  s_cff755417a4fad::t_2bfa3fbee737de 201,288
+  s_cff755417a4fad::t_397cfeb3844893 194,207,209,211
+  s_cff755417a4fad::t_89fe2c6db787f7 361-362
+  s_cff755417a4fad::t_88d225cf64f8b0 64,87,101
+frontend/src/views/passenger/ProfileView.vue
+  s_cff755417a4fad::t_89fe2c6db787f7 220,268,309-310
+frontend/src/layouts/AppLayout.vue
+  s_cff755417a4fad::t_4c459f8609947e 2-12,15-18,20-27,30,37-39,41-42,45,47-53,55-57,62-63,65,70-82
+  s_cff755417a4fad::t_2bfa3fbee737de 31,54,58,60
+frontend/src/assets/campus-bus.svg
+  s_cff755417a4fad::t_1aa60612314f78 1-2324
+frontend/index.html
+  s_cff755417a4fad::t_89fe2c6db787f7 6-7
+README.md
+  s_cff755417a4fad::t_2bfa3fbee737de 83,85-87
+frontend/src/views/passenger/ScheduleHallView.vue
+  s_cff755417a4fad::t_64bf1c63a48c80 10,32,78,123,142,167,169-170,175,180-181,185
+  s_cff755417a4fad::t_ec05ea19113ff5 2-6,8-9,11-15,17-22,24-26,28-31,33-35,37-42,44-65,67-69,74-75,77,79-110,114-117,119-122,124,126-133,136-138,141,143-144,147-151,154-157,160-163,166,168,171-173,178-179,183,186-188,190-194,198-199,201-207,209-210,214,218-254
+frontend/src/utils/format.js
+  s_cff755417a4fad::t_89fe2c6db787f7 62-63
+  s_cff755417a4fad::t_64bf1c63a48c80 17-21,23-28,45
+  s_cff755417a4fad::t_ab7e29a43dbf8a 11-16,22,29-37
+frontend/src/components/BookingDialog.vue
+  s_cff755417a4fad::t_ab7e29a43dbf8a 1-97
+frontend/src/utils/mapTiles.js
+  s_cff755417a4fad::t_88d225cf64f8b0 63,66
+frontend/src/views/admin/ScheduleManageView.vue
+  s_cff755417a4fad::t_89fe2c6db787f7 427,472
+  s_cff755417a4fad::t_88d225cf64f8b0 53,63,68,94,100-110
+frontend/src/views/passenger/MyOrdersView.vue
+  s_cff755417a4fad::t_25bcd6b9793a75 5,7,50-70,82,210,265,411-415,484-492
+  s_cff755417a4fad::t_89fe2c6db787f7 92,115-116,204,475,479,481,524,561,643,683
+frontend/src/styles/global.css
+  s_cff755417a4fad::t_88d225cf64f8b0 127-131
+  s_cff755417a4fad::t_4c459f8609947e 12-43
+  s_cff755417a4fad::t_89fe2c6db787f7 101,142-145,176-177,188,207,223,230,265,269,280,331-333,354,365-367,392-394,402,409,439,444,448,461,479-480,485,498,545,551,557,563,570,575-576,586-587
+frontend/src/components/TripMap.vue
+  s_cff755417a4fad::t_65370b93bda511 91,95,138-140,147,156
+  s_cff755417a4fad::t_36fabad6d4fc99 2-16,18-22,25-30,32-35,37,39-41,45-56,58-68,70-71,73-81,83-90,92-94,96-114,116-137,141-142,144-146,148-155,157,161-183
+  s_cff755417a4fad::t_64bf1c63a48c80 31
+  s_cff755417a4fad::t_88d225cf64f8b0 72,143
+frontend/src/views/LoginView.vue
+  s_cff755417a4fad::t_89fe2c6db787f7 2-9,11-15,129,139,167,255-258,381,435-441,443,465-466,495-496,498,500-502,504-506,508-518,520-533,544,556,566,577,584,591,616-617,622,627,653-655,675,694,725,727,731-733,737-739,761-762,783,785
+  s_cff755417a4fad::t_88d225cf64f8b0 665
+  s_cff755417a4fad::t_ee033a0d311597 16-28,30-38,40-41,44-52,54-56,58,60-63,68,70-71,73-78,80-115,118-124,126-128,130-138,140-166,168-252,254
+frontend/src/views/admin/OverviewView.vue
+  s_cff755417a4fad::t_397cfeb3844893 1-90
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.8.2",
+  "base_commit_sha": "b0ede92259a397bf5c00f42f152105ab02085717",
+  "prompts": {},
+  "sessions": {
+    "s_cff755417a4fad": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2a307-2f9e-7510-a314-bb9dca875fde",
+        "model": "keygate-secondary/gpt-6.3-astra"
+      },
+      "human_author": "新愿 <wangleiyang.wly@digital-engine.com>"
+    }
+  },
+  "trace_turns": {
+    "t_094404f102f3c1": 9,
+    "t_1210a38dfb5e62": 9,
+    "t_1aa60612314f78": 7,
+    "t_25bcd6b9793a75": 7,
+    "t_2bfa3fbee737de": 7,
+    "t_32565cd654095f": 9,
+    "t_36fabad6d4fc99": 7,
+    "t_397cfeb3844893": 7,
+    "t_4276f721180acd": 7,
+    "t_49305fb29176c8": 9,
+    "t_4c459f8609947e": 7,
+    "t_4d2a3d140834a0": 9,
+    "t_64bf1c63a48c80": 7,
+    "t_65370b93bda511": 7,
+    "t_76eb33c1d11a94": 7,
+    "t_7bcddc94649986": 9,
+    "t_88d225cf64f8b0": 7,
+    "t_89fe2c6db787f7": 7,
+    "t_9da9ec60400f71": 9,
+    "t_a111e2f901669e": 9,
+    "t_ab7e29a43dbf8a": 7,
+    "t_c2e009c7793966": 9,
+    "t_c42fb2744a128e": 9,
+    "t_ce45969b185ba3": 9,
+    "t_d847171cbb0afa": 9,
+    "t_d9eca598d7d257": 9,
+    "t_da697560ed1d63": 9,
+    "t_ec05ea19113ff5": 7,
+    "t_ee033a0d311597": 7,
+    "t_fdd915566b3b9f": 9
+  }
+}
