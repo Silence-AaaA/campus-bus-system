@@ -22,7 +22,7 @@ public interface RouteMapper {
 
     List<RouteVO> selectAdminPage(@Param("keyword") String keyword,
                                   @Param("status") Integer status,
-                                  @Param("offset") int offset,
+                                  @Param("offset") long offset,
                                   @Param("pageSize") int pageSize);
 
     long countAdminPage(@Param("keyword") String keyword,

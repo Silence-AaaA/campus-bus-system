@@ -1,6 +1,7 @@
 package com.campusbus.common;
 
 import java.util.List;
+import java.util.function.BiFunction;
 
 public class PageResult<T> {
     private List<T> list;
@@ -29,8 +30,13 @@ public class PageResult<T> {
         return Math.min(pageSize, 100);
     }
 
-    public static int calculateOffset(int pageNum, int pageSize) {
-        return (pageNum - 1) * pageSize;
+    public static <T> PageResult<T> query(Integer pageNum, Integer pageSize, long total,
+                                          BiFunction<Long, Integer, List<T>> loadPage) {
+        int page = normalizePageNum(pageNum);
+        int size = normalizePageSize(pageSize);
+        long offset = (long) (page - 1) * size;
+        List<T> items = offset < total ? loadPage.apply(offset, size) : List.of();
+        return new PageResult<>(items, total, page, size);
     }
 
     public List<T> getList() {

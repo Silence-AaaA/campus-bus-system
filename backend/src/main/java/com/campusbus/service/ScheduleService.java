@@ -45,24 +45,16 @@ public class ScheduleService {
 
     public PageResult<ScheduleVO> pageAdminSchedules(Long routeId, LocalDate departDate, String status,
                                                      Integer pageNum, Integer pageSize) {
-        int pn = PageResult.normalizePageNum(pageNum);
-        int ps = PageResult.normalizePageSize(pageSize);
-        int offset = PageResult.calculateOffset(pn, ps);
         long total = scheduleMapper.countAdminPage(routeId, departDate, status);
-        List<ScheduleVO> list = total > 0 ? scheduleMapper.selectAdminPage(routeId, departDate, status, offset, ps) : List.of();
-        return new PageResult<>(list, total, pn, ps);
+        return PageResult.query(pageNum, pageSize, total,
+                (offset, size) -> scheduleMapper.selectAdminPage(routeId, departDate, status, offset, size));
     }
 
     public PageResult<ScheduleVO> pagePassengerSchedules(Long routeId, LocalDate departDate, Boolean onlyAvailable,
                                                          Long passengerId, Integer pageNum, Integer pageSize) {
-        int pn = PageResult.normalizePageNum(pageNum);
-        int ps = PageResult.normalizePageSize(pageSize);
-        int offset = PageResult.calculateOffset(pn, ps);
-        long total = scheduleMapper.countPassengerPage(routeId, departDate, onlyAvailable);
-        List<ScheduleVO> list = total > 0
-                ? scheduleMapper.selectPassengerPage(routeId, departDate, onlyAvailable, passengerId, offset, ps)
-                : List.of();
-        return new PageResult<>(list, total, pn, ps);
+        long total = scheduleMapper.countPassengerPage(routeId, departDate, onlyAvailable, passengerId);
+        return PageResult.query(pageNum, pageSize, total,
+                (offset, size) -> scheduleMapper.selectPassengerPage(routeId, departDate, onlyAvailable, passengerId, offset, size));
     }
 
     public List<PassengerSeatVO> getPassengerSeats(Long scheduleId, Long passengerId) {

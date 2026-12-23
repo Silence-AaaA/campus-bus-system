@@ -11,7 +11,6 @@ import com.campusbus.mapper.ScheduleSeatMapper;
 import com.campusbus.mapper.TicketOrderMapper;
 import com.campusbus.vo.OrderDetailVO;
 import com.campusbus.vo.ScheduleForBookVO;
-import org.springframework.dao.DuplicateKeyException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -19,7 +18,6 @@ import java.security.SecureRandom;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
-import java.util.List;
 
 @Service
 public class OrderService {
@@ -41,26 +39,16 @@ public class OrderService {
 
     public PageResult<OrderDetailVO> pagePassengerOrders(Long passengerId, String orderStatus, Long routeId,
                                                          LocalDate departDate, Integer pageNum, Integer pageSize) {
-        int pn = PageResult.normalizePageNum(pageNum);
-        int ps = PageResult.normalizePageSize(pageSize);
-        int offset = PageResult.calculateOffset(pn, ps);
         long total = ticketOrderMapper.countPage(passengerId, orderStatus, routeId, departDate, null);
-        List<OrderDetailVO> list = total > 0
-                ? ticketOrderMapper.selectPage(passengerId, orderStatus, routeId, departDate, null, offset, ps)
-                : List.of();
-        return new PageResult<>(list, total, pn, ps);
+        return PageResult.query(pageNum, pageSize, total,
+                (offset, size) -> ticketOrderMapper.selectPage(passengerId, orderStatus, routeId, departDate, null, offset, size));
     }
 
     public PageResult<OrderDetailVO> pageAdminOrders(String orderStatus, Long routeId, LocalDate departDate,
                                                      String keyword, Integer pageNum, Integer pageSize) {
-        int pn = PageResult.normalizePageNum(pageNum);
-        int ps = PageResult.normalizePageSize(pageSize);
-        int offset = PageResult.calculateOffset(pn, ps);
         long total = ticketOrderMapper.countPage(null, orderStatus, routeId, departDate, keyword);
-        List<OrderDetailVO> list = total > 0
-                ? ticketOrderMapper.selectPage(null, orderStatus, routeId, departDate, keyword, offset, ps)
-                : List.of();
-        return new PageResult<>(list, total, pn, ps);
+        return PageResult.query(pageNum, pageSize, total,
+                (offset, size) -> ticketOrderMapper.selectPage(null, orderStatus, routeId, departDate, keyword, offset, size));
     }
 
     public OrderDetailVO getPassengerOrderDetail(Long orderId, Long passengerId) {
@@ -71,17 +59,12 @@ public class OrderService {
         return vo;
     }
 
-    /**
-     * 选座订票并发事务（严格遵循《系统分析.md》2.3 流程图）
-     * C1(FOR SHARE 读线路/班次) -> C2(截止>15分 & 限购1张) -> U1(锁座) -> U2(扣余票) -> INS(写订单)
-     */
     @Transactional
     public OrderDetailVO createOrder(Long passengerId, OrderCreateRequest request) {
         Long scheduleId = request.getScheduleId();
         Long seatId = request.getSeatId();
 
-        // C1: FOR SHARE 读线路与班次状态
-        ScheduleForBookVO schedule = scheduleMapper.selectForShareWithRoute(scheduleId);
+        ScheduleForBookVO schedule = scheduleMapper.selectForBooking(scheduleId);
         if (schedule == null) {
             throw new BusinessException(404, "班次不存在");
         }
@@ -116,11 +99,7 @@ public class OrderService {
         order.setScheduleId(scheduleId);
         order.setSeatId(seatId);
         order.setAmount(schedule.getPrice());
-        try {
-            ticketOrderMapper.insert(order);
-        } catch (DuplicateKeyException ex) {
-            throw new BusinessException(409, "您在该班次已持有有效车票，限购 1 张");
-        }
+        ticketOrderMapper.insert(order);
 
         return ticketOrderMapper.selectDetailById(order.getId(), passengerId);
     }
@@ -151,29 +130,34 @@ public class OrderService {
         String action = request.getAction();
         String remark = request.getReviewRemark() == null ? "" : request.getReviewRemark().trim();
 
-        if ("REJECT".equals(action)) {
-            if (remark.isEmpty()) {
-                throw new BusinessException(400, "驳回为终态操作，请填写明确的驳回意见");
-            }
-            TicketOrder order = ticketOrderMapper.selectForUpdate(orderId);
-            if (order == null) {
-                throw new BusinessException(404, "订单不存在");
-            }
-            int rows = ticketOrderMapper.rejectRefundAtomic(orderId, adminId, remark);
-            if (rows != 1) {
-                throw new BusinessException(409, "仅待审核退票的订单允许驳回");
-            }
-            return ticketOrderMapper.selectDetailById(orderId, null);
+        if (!"REJECT".equals(action) && !"APPROVE".equals(action)) {
+            throw new BusinessException(400, "无效的退票审批操作");
         }
-
-        // APPROVE: 按严格顺序更新 3 张表并逐条校验影响行数均为 1
+        if ("REJECT".equals(action) && remark.isEmpty()) {
+            throw new BusinessException(400, "驳回为终态操作，请填写明确的驳回意见");
+        }
         TicketOrder order = ticketOrderMapper.selectForUpdate(orderId);
         if (order == null) {
             throw new BusinessException(404, "订单不存在");
         }
+        if ("REJECT".equals(action)) {
+            int rows = ticketOrderMapper.rejectRefundAtomic(orderId, adminId, remark);
+            if (rows != 1) {
+                throw new BusinessException(409, "仅待审核退票的订单允许驳回");
+            }
+        } else {
+            approveRefund(order, adminId, remark);
+        }
+        return ticketOrderMapper.selectDetailById(orderId, null);
+    }
+
+    private void approveRefund(TicketOrder order, Long adminId, String remark) {
+        if (scheduleMapper.selectForUpdate(order.getScheduleId()) == null) {
+            throw new BusinessException(409, "班次不存在，无法退票");
+        }
         String finalRemark = remark.isEmpty() ? "审核通过，已释放座位并回补余票" : remark;
 
-        int orderRows = ticketOrderMapper.approveRefundAtomic(orderId, adminId, finalRemark);
+        int orderRows = ticketOrderMapper.approveRefundAtomic(order.getId(), adminId, finalRemark);
         if (orderRows != 1) {
             throw new BusinessException(409, "仅待审核退票的订单允许审批通过");
         }
@@ -187,8 +171,6 @@ public class OrderService {
         if (scheduleRows != 1) {
             throw new BusinessException(409, "班次余票数据异常，退票审批已回滚");
         }
-
-        return ticketOrderMapper.selectDetailById(orderId, null);
     }
 
     private String generateOrderNo(LocalDateTime now) {

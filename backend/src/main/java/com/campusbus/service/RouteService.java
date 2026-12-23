@@ -31,12 +31,9 @@ public class RouteService {
     }
 
     public PageResult<RouteVO> pageAdminRoutes(String keyword, Integer status, Integer pageNum, Integer pageSize) {
-        int pn = PageResult.normalizePageNum(pageNum);
-        int ps = PageResult.normalizePageSize(pageSize);
-        int offset = PageResult.calculateOffset(pn, ps);
         long total = routeMapper.countAdminPage(keyword, status);
-        List<RouteVO> list = total > 0 ? routeMapper.selectAdminPage(keyword, status, offset, ps) : List.of();
-        return new PageResult<>(list, total, pn, ps);
+        return PageResult.query(pageNum, pageSize, total,
+                (offset, size) -> routeMapper.selectAdminPage(keyword, status, offset, size));
     }
 
     @Transactional

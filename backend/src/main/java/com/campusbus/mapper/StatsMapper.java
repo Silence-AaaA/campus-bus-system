@@ -15,7 +15,7 @@ public interface StatsMapper {
     List<ScheduleStatsVO> selectBySchedule(@Param("startDate") LocalDate startDate,
                                            @Param("endDate") LocalDate endDate,
                                            @Param("routeId") Long routeId,
-                                           @Param("offset") int offset,
+                                           @Param("offset") long offset,
                                            @Param("pageSize") int pageSize);
 
     long countBySchedule(@Param("startDate") LocalDate startDate,
@@ -24,7 +24,7 @@ public interface StatsMapper {
 
     List<RouteStatsVO> selectByRoute(@Param("startDate") LocalDate startDate,
                                      @Param("endDate") LocalDate endDate,
-                                     @Param("offset") int offset,
+                                     @Param("offset") long offset,
                                      @Param("pageSize") int pageSize);
 
     long countByRoute();

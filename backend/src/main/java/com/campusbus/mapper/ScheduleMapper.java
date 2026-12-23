@@ -16,12 +16,12 @@ public interface ScheduleMapper {
 
     Schedule selectForUpdate(@Param("id") Long id);
 
-    ScheduleForBookVO selectForShareWithRoute(@Param("id") Long id);
+    ScheduleForBookVO selectForBooking(@Param("id") Long id);
 
     List<ScheduleVO> selectAdminPage(@Param("routeId") Long routeId,
                                      @Param("departDate") LocalDate departDate,
                                      @Param("status") String status,
-                                     @Param("offset") int offset,
+                                     @Param("offset") long offset,
                                      @Param("pageSize") int pageSize);
 
     long countAdminPage(@Param("routeId") Long routeId,
@@ -32,12 +32,13 @@ public interface ScheduleMapper {
                                          @Param("departDate") LocalDate departDate,
                                          @Param("onlyAvailable") Boolean onlyAvailable,
                                          @Param("passengerId") Long passengerId,
-                                         @Param("offset") int offset,
+                                         @Param("offset") long offset,
                                          @Param("pageSize") int pageSize);
 
     long countPassengerPage(@Param("routeId") Long routeId,
                             @Param("departDate") LocalDate departDate,
-                            @Param("onlyAvailable") Boolean onlyAvailable);
+                            @Param("onlyAvailable") Boolean onlyAvailable,
+                            @Param("passengerId") Long passengerId);
 
     ScheduleVO selectPassengerScheduleDetail(@Param("id") Long id,
                                              @Param("passengerId") Long passengerId);

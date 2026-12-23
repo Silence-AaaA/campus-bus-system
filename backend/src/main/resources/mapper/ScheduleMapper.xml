@@ -24,8 +24,11 @@
         FOR UPDATE
     </select>
 
-    <!-- 订票事务 C1/C2：FOR SHARE 读取班次及所属线路启用状态、DB 截止判定 -->
-    <select id="selectForShareWithRoute" resultType="com.campusbus.vo.ScheduleForBookVO">
+    <sql id="beforeCutoff">
+        NOW() &lt; TIMESTAMP(s.depart_date, s.depart_time) - INTERVAL 15 MINUTE
+    </sql>
+
+    <select id="selectForBooking" resultType="com.campusbus.vo.ScheduleForBookVO">
         SELECT s.id,
                s.route_id,
                r.status AS route_status,
@@ -34,17 +37,14 @@
                s.price,
                s.remaining_seats,
                s.status,
-               CASE
-                   WHEN NOW() &lt; TIMESTAMP(s.depart_date, s.depart_time) - INTERVAL 15 MINUTE THEN 1
-                   ELSE 0
-               END AS before_cutoff
+               (<include refid="beforeCutoff"/>) AS before_cutoff
         FROM schedule s
         INNER JOIN route r
             ON s.route_id = r.id
            AND r.is_deleted = 0
         WHERE s.id = #{id}
           AND s.is_deleted = 0
-        FOR SHARE
+        FOR UPDATE OF s FOR SHARE OF r
     </select>
 
     <!-- SQL-J2：管理员班次列表（INNER JOIN route） -->
@@ -107,190 +107,66 @@
         </if>
     </select>
 
-    <!-- SQL-W1：乘客查班次（仅启用线路在售班次，默认保留售罄/临近截止班次并由 DB NOW() 返回 canBook） -->
-    <select id="selectPassengerPage" resultType="com.campusbus.vo.ScheduleVO">
-        SELECT s.id,
-               s.route_id,
-               r.route_code,
-               r.route_name,
-               r.origin_campus,
-               r.dest_campus,
-               r.duration_min,
-               r.status AS route_status,
-               s.bus_plate,
-               s.depart_date,
-               s.depart_time,
-               s.price,
-               s.total_seats,
-               s.remaining_seats,
-               s.status,
-               CASE
-                   WHEN NOW() &gt;= TIMESTAMP(s.depart_date, s.depart_time) - INTERVAL 15 MINUTE THEN 1
-                   ELSE 0
-               END AS is_cutoff,
-               CASE
-                   WHEN ab.schedule_id IS NOT NULL THEN 1
-                   ELSE 0
-               END AS already_booked,
-               CASE
-                   WHEN s.status = 'OPEN'
-                        AND r.status = 1
-                        AND s.remaining_seats &gt; 0
-                        AND NOW() &lt; TIMESTAMP(s.depart_date, s.depart_time) - INTERVAL 15 MINUTE
-                        AND ab.schedule_id IS NULL
-                   THEN 1
-                   ELSE 0
-               END AS can_book
+    <sql id="passengerCanBook">
+        s.remaining_seats &gt; 0 AND <include refid="beforeCutoff"/> AND ab.schedule_id IS NULL
+    </sql>
+
+    <sql id="passengerColumns">
+        s.id, s.route_id, r.route_code, r.route_name, r.origin_campus, r.dest_campus,
+        r.duration_min, r.status AS route_status, s.bus_plate, s.depart_date, s.depart_time,
+        s.price, s.total_seats, s.remaining_seats, s.status,
+        NOT (<include refid="beforeCutoff"/>) AS is_cutoff,
+        ab.schedule_id IS NOT NULL AS already_booked,
+        (<include refid="passengerCanBook"/>) AS can_book
+    </sql>
+
+    <sql id="passengerSchedules">
         FROM schedule s
-        INNER JOIN route r
-            ON s.route_id = r.id
-        LEFT JOIN (
-            SELECT DISTINCT schedule_id
-            FROM ticket_order
-            WHERE passenger_id = #{passengerId}
-              AND active_flag = 1
-              AND is_deleted = 0
-        ) ab ON s.id = ab.schedule_id
+        INNER JOIN route r ON s.route_id = r.id
+        LEFT JOIN ticket_order ab ON ab.schedule_id = s.id
+            AND ab.passenger_id = #{passengerId}
+            AND ab.active_flag = 1
+            AND ab.is_deleted = 0
         WHERE s.is_deleted = 0
           AND r.is_deleted = 0
           AND r.status = 1
           AND s.status = 'OPEN'
+    </sql>
+
+    <sql id="passengerPageFilter">
+        <include refid="passengerSchedules"/>
         <if test="routeId != null">
             AND s.route_id = #{routeId}
         </if>
         <if test="departDate != null">
             AND s.depart_date = #{departDate}
         </if>
-        <if test="onlyAvailable != null and onlyAvailable">
-            AND s.remaining_seats &gt; 0
+        <if test="onlyAvailable">
+            AND <include refid="passengerCanBook"/>
         </if>
+    </sql>
+
+    <select id="selectPassengerPage" resultType="com.campusbus.vo.ScheduleVO">
+        SELECT <include refid="passengerColumns"/>
+        <include refid="passengerPageFilter"/>
         ORDER BY s.depart_date ASC, s.depart_time ASC, s.id ASC
         LIMIT #{offset}, #{pageSize}
     </select>
 
     <select id="countPassengerPage" resultType="long">
         SELECT COUNT(*)
-        FROM schedule s
-        INNER JOIN route r
-            ON s.route_id = r.id
-        WHERE s.is_deleted = 0
-          AND r.is_deleted = 0
-          AND r.status = 1
-          AND s.status = 'OPEN'
-        <if test="routeId != null">
-            AND s.route_id = #{routeId}
-        </if>
-        <if test="departDate != null">
-            AND s.depart_date = #{departDate}
-        </if>
-        <if test="onlyAvailable != null and onlyAvailable">
-            AND s.remaining_seats &gt; 0
-        </if>
+        <include refid="passengerPageFilter"/>
     </select>
 
     <select id="selectPassengerScheduleDetail" resultType="com.campusbus.vo.ScheduleVO">
-        SELECT s.id,
-               s.route_id,
-               r.route_code,
-               r.route_name,
-               r.origin_campus,
-               r.dest_campus,
-               r.duration_min,
-               r.status AS route_status,
-               s.bus_plate,
-               s.depart_date,
-               s.depart_time,
-               s.price,
-               s.total_seats,
-               s.remaining_seats,
-               s.status,
-               CASE
-                   WHEN NOW() &gt;= TIMESTAMP(s.depart_date, s.depart_time) - INTERVAL 15 MINUTE THEN 1
-                   ELSE 0
-               END AS is_cutoff,
-               CASE
-                   WHEN EXISTS (
-                       SELECT 1 FROM ticket_order o
-                       WHERE o.schedule_id = s.id
-                         AND o.passenger_id = #{passengerId}
-                         AND o.active_flag = 1
-                         AND o.is_deleted = 0
-                   ) THEN 1
-                   ELSE 0
-               END AS already_booked,
-               CASE
-                   WHEN s.status = 'OPEN'
-                        AND r.status = 1
-                        AND s.remaining_seats &gt; 0
-                        AND NOW() &lt; TIMESTAMP(s.depart_date, s.depart_time) - INTERVAL 15 MINUTE
-                        AND NOT EXISTS (
-                            SELECT 1 FROM ticket_order o
-                            WHERE o.schedule_id = s.id
-                              AND o.passenger_id = #{passengerId}
-                              AND o.active_flag = 1
-                              AND o.is_deleted = 0
-                        )
-                   THEN 1
-                   ELSE 0
-               END AS can_book
-        FROM schedule s
-        INNER JOIN route r
-            ON s.route_id = r.id
-        WHERE s.id = #{id}
-          AND s.is_deleted = 0
-          AND r.is_deleted = 0
-          AND r.status = 1
-          AND s.status = 'OPEN'
+        SELECT <include refid="passengerColumns"/>
+        <include refid="passengerSchedules"/>
+          AND s.id = #{id}
     </select>
 
-    <!-- AI 行程规划：按日期窗口拉取启用线路在售班次（复用 DB NOW() 判定截止与可订状态） -->
     <select id="selectPassengerCandidatesForAi" resultType="com.campusbus.vo.ScheduleVO">
-        SELECT s.id,
-               s.route_id,
-               r.route_code,
-               r.route_name,
-               r.origin_campus,
-               r.dest_campus,
-               r.duration_min,
-               r.status AS route_status,
-               s.bus_plate,
-               s.depart_date,
-               s.depart_time,
-               s.price,
-               s.total_seats,
-               s.remaining_seats,
-               s.status,
-               CASE
-                   WHEN NOW() &gt;= TIMESTAMP(s.depart_date, s.depart_time) - INTERVAL 15 MINUTE THEN 1
-                   ELSE 0
-               END AS is_cutoff,
-               CASE
-                   WHEN ab.schedule_id IS NOT NULL THEN 1
-                   ELSE 0
-               END AS already_booked,
-               CASE
-                   WHEN s.status = 'OPEN'
-                        AND r.status = 1
-                        AND s.remaining_seats &gt; 0
-                        AND NOW() &lt; TIMESTAMP(s.depart_date, s.depart_time) - INTERVAL 15 MINUTE
-                        AND ab.schedule_id IS NULL
-                   THEN 1
-                   ELSE 0
-               END AS can_book
-        FROM schedule s
-        INNER JOIN route r
-            ON s.route_id = r.id
-        LEFT JOIN (
-            SELECT DISTINCT schedule_id
-            FROM ticket_order
-            WHERE passenger_id = #{passengerId}
-              AND active_flag = 1
-              AND is_deleted = 0
-        ) ab ON s.id = ab.schedule_id
-        WHERE s.is_deleted = 0
-          AND r.is_deleted = 0
-          AND r.status = 1
-          AND s.status = 'OPEN'
+        SELECT <include refid="passengerColumns"/>
+        <include refid="passengerSchedules"/>
           AND s.depart_date BETWEEN #{fromDate} AND #{toDate}
         ORDER BY s.depart_date ASC, s.depart_time ASC, s.id ASC
     </select>
@@ -338,12 +214,12 @@
 
     <!-- 订票事务 U2：原子扣余票 + 校验OPEN/余票/截止时间 -->
     <update id="decrementRemainingSeatAtomic">
-        UPDATE schedule
+        UPDATE schedule s
         SET remaining_seats = remaining_seats - 1
         WHERE id = #{scheduleId}
           AND status = 'OPEN'
           AND remaining_seats &gt; 0
-          AND NOW() &lt; TIMESTAMP(depart_date, depart_time) - INTERVAL 15 MINUTE
+          AND <include refid="beforeCutoff"/>
           AND is_deleted = 0
     </update>
 

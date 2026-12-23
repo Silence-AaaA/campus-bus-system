@@ -9,7 +9,6 @@ import com.campusbus.vo.StatsSummaryVO;
 import org.springframework.stereotype.Service;
 
 import java.time.LocalDate;
-import java.util.List;
 
 @Service
 public class StatsService {
@@ -27,27 +26,17 @@ public class StatsService {
     public PageResult<ScheduleStatsVO> pageBySchedule(LocalDate startDate, LocalDate endDate, Long routeId,
                                                       Integer pageNum, Integer pageSize) {
         validateDateRange(startDate, endDate);
-        int pn = PageResult.normalizePageNum(pageNum);
-        int ps = PageResult.normalizePageSize(pageSize);
-        int offset = PageResult.calculateOffset(pn, ps);
         long total = statsMapper.countBySchedule(startDate, endDate, routeId);
-        List<ScheduleStatsVO> list = total > 0
-                ? statsMapper.selectBySchedule(startDate, endDate, routeId, offset, ps)
-                : List.of();
-        return new PageResult<>(list, total, pn, ps);
+        return PageResult.query(pageNum, pageSize, total,
+                (offset, size) -> statsMapper.selectBySchedule(startDate, endDate, routeId, offset, size));
     }
 
     public PageResult<RouteStatsVO> pageByRoute(LocalDate startDate, LocalDate endDate,
                                                 Integer pageNum, Integer pageSize) {
         validateDateRange(startDate, endDate);
-        int pn = PageResult.normalizePageNum(pageNum);
-        int ps = PageResult.normalizePageSize(pageSize);
-        int offset = PageResult.calculateOffset(pn, ps);
         long total = statsMapper.countByRoute();
-        List<RouteStatsVO> list = total > 0
-                ? statsMapper.selectByRoute(startDate, endDate, offset, ps)
-                : List.of();
-        return new PageResult<>(list, total, pn, ps);
+        return PageResult.query(pageNum, pageSize, total,
+                (offset, size) -> statsMapper.selectByRoute(startDate, endDate, offset, size));
     }
 
     private void validateDateRange(LocalDate startDate, LocalDate endDate) {

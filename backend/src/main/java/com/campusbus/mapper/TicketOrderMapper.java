@@ -17,7 +17,7 @@ public interface TicketOrderMapper {
                                    @Param("routeId") Long routeId,
                                    @Param("departDate") LocalDate departDate,
                                    @Param("keyword") String keyword,
-                                   @Param("offset") int offset,
+                                   @Param("offset") long offset,
                                    @Param("pageSize") int pageSize);
 
     long countPage(@Param("passengerId") Long passengerId,
