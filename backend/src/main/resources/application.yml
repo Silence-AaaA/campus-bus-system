@@ -1,0 +1,58 @@
+server:
+  port: ${SERVER_PORT:8080}
+
+spring:
+  application:
+    name: campus-bus-backend
+  datasource:
+    driver-class-name: com.mysql.cj.jdbc.Driver
+    url: ${DB_URL:jdbc:mysql://localhost:3306/campus_bus?useUnicode=true&characterEncoding=utf8&serverTimezone=Asia/Shanghai&connectionTimeZone=%2B08:00&forceConnectionTimeZoneToSession=true&useSSL=false&allowPublicKeyRetrieval=true}
+    username: ${DB_USERNAME:root}
+    password: ${DB_PASSWORD:123456}
+  jackson:
+    time-zone: Asia/Shanghai
+    date-format: yyyy-MM-dd HH:mm:ss
+  mail:
+    host: ${MAIL_HOST:smtp.qq.com}
+    port: ${MAIL_PORT:465}
+    username: ${MAIL_USERNAME:}
+    password: ${MAIL_PASSWORD:}
+    default-encoding: UTF-8
+    properties:
+      mail:
+        smtp:
+          auth: true
+          ssl:
+            enable: true
+            trust: ${MAIL_HOST:smtp.qq.com}
+          connectiontimeout: 5000
+          timeout: 10000
+          writetimeout: 10000
+
+mybatis:
+  mapper-locations: classpath:mapper/*.xml
+  configuration:
+    map-underscore-to-camel-case: true
+    default-fetch-size: 100
+    default-statement-timeout: 30
+
+app:
+  jwt:
+    secret: ${JWT_SECRET:campus-bus-ticketing-jwt-secret-key-2026-secure-32bytes}
+    expire-hours: 24
+  ai:
+    # 预留 OpenAI 兼容大模型接口（填好 api-key、model 并置 enabled=true 即自动切换 LLM 解析）
+    # 未配置时自动使用本地规则引擎解析，不影响购票主链路
+    enabled: ${AI_ENABLED:false}
+    base-url: ${AI_BASE_URL:https://api.openai.com/v1}
+    api-key: ${AI_API_KEY:}
+    model: ${AI_MODEL:}
+    timeout-ms: ${AI_TIMEOUT_MS:8000}
+    max-history-turns: 4
+  mail:
+    from: ${MAIL_FROM:${MAIL_USERNAME:}}
+    code-expire-minutes: 5
+    send-cooldown-seconds: 60
+    max-per-hour-per-email: 10
+    max-per-hour-per-ip: 20
+    max-verify-attempts: 5

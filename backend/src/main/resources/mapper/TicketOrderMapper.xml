@@ -1,0 +1,229 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.campusbus.mapper.TicketOrderMapper">
+
+    <select id="selectForUpdate" resultType="com.campusbus.entity.TicketOrder">
+        SELECT id, order_no, passenger_id, schedule_id, seat_id, amount, order_status, active_flag,
+               refund_reason, refund_applied_at, reviewed_by, review_remark, reviewed_at,
+               is_deleted, created_at, updated_at
+        FROM ticket_order
+        WHERE id = #{id}
+          AND is_deleted = 0
+        FOR UPDATE
+    </select>
+
+    <!-- SQL-J1：订票明细/电子凭证（显式字段，严禁 password_hash；不加 r.status=1 以保留历史凭证） -->
+    <select id="selectDetailById" resultType="com.campusbus.vo.OrderDetailVO">
+        SELECT o.id,
+               o.order_no,
+               o.passenger_id,
+               p.name AS passenger_name,
+               p.student_no,
+               p.phone AS passenger_phone,
+               o.schedule_id,
+               s.route_id,
+               r.route_code,
+               r.route_name,
+               r.origin_campus,
+               r.dest_campus,
+               r.duration_min,
+               s.bus_plate,
+               s.depart_date,
+               s.depart_time,
+               s.status AS schedule_status,
+               o.seat_id,
+               ss.seat_no,
+               o.amount,
+               o.order_status,
+               o.refund_reason,
+               o.refund_applied_at,
+               o.reviewed_by,
+               a.real_name AS reviewer_name,
+               o.review_remark,
+               o.reviewed_at,
+               CASE
+                   WHEN o.order_status = 'BOOKED'
+                        AND (
+                            s.status = 'CANCELLED'
+                            OR NOW() &lt; TIMESTAMP(s.depart_date, s.depart_time) - INTERVAL 15 MINUTE
+                        )
+                   THEN 1
+                   ELSE 0
+               END AS can_refund,
+               o.created_at
+        FROM ticket_order o
+        INNER JOIN schedule s ON o.schedule_id = s.id
+        INNER JOIN route r ON s.route_id = r.id
+        INNER JOIN passenger p ON o.passenger_id = p.id
+        INNER JOIN schedule_seat ss ON o.seat_id = ss.id
+        LEFT JOIN admin a ON o.reviewed_by = a.id
+        WHERE o.id = #{id}
+          AND o.is_deleted = 0
+        <if test="passengerId != null">
+            AND o.passenger_id = #{passengerId}
+        </if>
+    </select>
+
+    <!-- SQL-J1 + SQL-W2：订单/退票多条件筛选列表 -->
+    <select id="selectPage" resultType="com.campusbus.vo.OrderDetailVO">
+        SELECT o.id,
+               o.order_no,
+               o.passenger_id,
+               p.name AS passenger_name,
+               p.student_no,
+               p.phone AS passenger_phone,
+               o.schedule_id,
+               s.route_id,
+               r.route_code,
+               r.route_name,
+               r.origin_campus,
+               r.dest_campus,
+               r.duration_min,
+               s.bus_plate,
+               s.depart_date,
+               s.depart_time,
+               s.status AS schedule_status,
+               o.seat_id,
+               ss.seat_no,
+               o.amount,
+               o.order_status,
+               o.refund_reason,
+               o.refund_applied_at,
+               o.reviewed_by,
+               a.real_name AS reviewer_name,
+               o.review_remark,
+               o.reviewed_at,
+               CASE
+                   WHEN o.order_status = 'BOOKED'
+                        AND (
+                            s.status = 'CANCELLED'
+                            OR NOW() &lt; TIMESTAMP(s.depart_date, s.depart_time) - INTERVAL 15 MINUTE
+                        )
+                   THEN 1
+                   ELSE 0
+               END AS can_refund,
+               o.created_at
+        FROM ticket_order o
+        INNER JOIN schedule s ON o.schedule_id = s.id
+        INNER JOIN route r ON s.route_id = r.id
+        INNER JOIN passenger p ON o.passenger_id = p.id
+        INNER JOIN schedule_seat ss ON o.seat_id = ss.id
+        LEFT JOIN admin a ON o.reviewed_by = a.id
+        WHERE o.is_deleted = 0
+        <if test="passengerId != null">
+            AND o.passenger_id = #{passengerId}
+        </if>
+        <if test="orderStatus != null and orderStatus != ''">
+            AND o.order_status = #{orderStatus}
+        </if>
+        <if test="routeId != null">
+            AND s.route_id = #{routeId}
+        </if>
+        <if test="departDate != null">
+            AND s.depart_date = #{departDate}
+        </if>
+        <if test="keyword != null and keyword != ''">
+            AND (
+                p.name LIKE CONCAT('%', #{keyword}, '%')
+                OR p.student_no LIKE CONCAT('%', #{keyword}, '%')
+            )
+        </if>
+        ORDER BY o.created_at DESC, o.id DESC
+        LIMIT #{offset}, #{pageSize}
+    </select>
+
+    <select id="countPage" resultType="long">
+        SELECT COUNT(*)
+        FROM ticket_order o
+        INNER JOIN schedule s ON o.schedule_id = s.id
+        INNER JOIN route r ON s.route_id = r.id
+        INNER JOIN passenger p ON o.passenger_id = p.id
+        WHERE o.is_deleted = 0
+        <if test="passengerId != null">
+            AND o.passenger_id = #{passengerId}
+        </if>
+        <if test="orderStatus != null and orderStatus != ''">
+            AND o.order_status = #{orderStatus}
+        </if>
+        <if test="routeId != null">
+            AND s.route_id = #{routeId}
+        </if>
+        <if test="departDate != null">
+            AND s.depart_date = #{departDate}
+        </if>
+        <if test="keyword != null and keyword != ''">
+            AND (
+                p.name LIKE CONCAT('%', #{keyword}, '%')
+                OR p.student_no LIKE CONCAT('%', #{keyword}, '%')
+            )
+        </if>
+    </select>
+
+    <select id="countActiveBooking" resultType="int">
+        SELECT COUNT(*)
+        FROM ticket_order
+        WHERE schedule_id = #{scheduleId}
+          AND passenger_id = #{passengerId}
+          AND active_flag = 1
+          AND is_deleted = 0
+    </select>
+
+    <select id="countAnyByScheduleId" resultType="int">
+        SELECT COUNT(*)
+        FROM ticket_order
+        WHERE schedule_id = #{scheduleId}
+          AND is_deleted = 0
+    </select>
+
+    <insert id="insert" useGeneratedKeys="true" keyProperty="id">
+        INSERT INTO ticket_order (
+            order_no, passenger_id, schedule_id, seat_id, amount, order_status, active_flag, is_deleted
+        ) VALUES (
+            #{orderNo}, #{passengerId}, #{scheduleId}, #{seatId}, #{amount}, 'BOOKED', 1, 0
+        )
+    </insert>
+
+    <!-- 乘客申请退票 CAS：距发车 > 15分钟 或 班次已 CANCELLED -->
+    <update id="applyRefundAtomic">
+        UPDATE ticket_order o
+        INNER JOIN schedule s ON o.schedule_id = s.id
+        SET o.order_status = 'REFUND_PENDING',
+            o.refund_reason = #{refundReason},
+            o.refund_applied_at = NOW()
+        WHERE o.id = #{id}
+          AND o.passenger_id = #{passengerId}
+          AND o.order_status = 'BOOKED'
+          AND o.is_deleted = 0
+          AND (
+              s.status = 'CANCELLED'
+              OR NOW() &lt; TIMESTAMP(s.depart_date, s.depart_time) - INTERVAL 15 MINUTE
+          )
+    </update>
+
+    <!-- 退票审批通过第 1 步：active_flag 置 NULL（不限 15 分钟） -->
+    <update id="approveRefundAtomic">
+        UPDATE ticket_order
+        SET order_status = 'REFUNDED',
+            active_flag = NULL,
+            reviewed_by = #{reviewedBy},
+            review_remark = #{reviewRemark},
+            reviewed_at = NOW()
+        WHERE id = #{id}
+          AND order_status = 'REFUND_PENDING'
+          AND is_deleted = 0
+    </update>
+
+    <!-- 退票审批驳回终态：座位与 active_flag=1 维持不变 -->
+    <update id="rejectRefundAtomic">
+        UPDATE ticket_order
+        SET order_status = 'REFUND_REJECTED',
+            reviewed_by = #{reviewedBy},
+            review_remark = #{reviewRemark},
+            reviewed_at = NOW()
+        WHERE id = #{id}
+          AND order_status = 'REFUND_PENDING'
+          AND is_deleted = 0
+    </update>
+
+</mapper>

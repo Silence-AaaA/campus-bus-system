@@ -1,0 +1,137 @@
+/* 现代轨道导视风（Transit Editorial）设计令牌：深松墨绿 + 信号琥珀橙 */
+:root {
+  /* 画布与表面层级 */
+  --bg-canvas: #F3F5F2;
+  --bg-surface: #FFFFFF;
+  --bg-subtle: #EDF1EE;
+  --bg-hover: #F5F8F6;
+  --bg-glass: rgba(255, 255, 255, 0.88);
+  --border-color: #DCE3DE;
+  --border-strong: #C2CDC6;
+  --divider-color: #E8EEEA;
+
+  /* 品牌主色：深松墨绿 */
+  --brand-pine: #134E4A;
+  --brand-pine-dark: #0D3835;
+  --brand-pine-deep: #092725;
+  --brand-pine-mid: #1F6F68;
+  --brand-pine-soft: #E7F3F1;
+  --brand-pine-border: #B3D4CE;
+
+  /* 兼容别名 */
+  --brand-navy: #134E4A;
+  --brand-navy-dark: #0D3835;
+  --brand-primary: #134E4A;
+  --brand-primary-hover: #0F3F3C;
+  --brand-primary-soft: #E7F3F1;
+  --brand-primary-border: #B3D4CE;
+
+  /* 信号强调色：琥珀橙 */
+  --accent-amber: #E85D04;
+  --accent-amber-hover: #D15100;
+  --accent-amber-soft: #FFF4EC;
+  --accent-amber-border: #FBCBA8;
+  --accent-amber-text: #B84700;
+
+  /* 文本层级（带微弱墨绿倾向，更温润协调） */
+  --text-primary: #11221F;
+  --text-secondary: #3D524E;
+  --text-muted: #647874;
+  --text-inverse: #FFFFFF;
+
+  /* 语义状态色 */
+  --color-success: #15803D;
+  --color-success-bg: #ECFDF5;
+  --color-success-border: #86EFAC;
+
+  --color-warning: #C2410C;
+  --color-warning-bg: #FFF7ED;
+  --color-warning-border: #FDBA74;
+
+  --color-danger: #B91C1C;
+  --color-danger-bg: #FEF2F2;
+  --color-danger-border: #FCA5A5;
+
+  --color-info: #0F766E;
+  --color-info-bg: #F0FDFA;
+  --color-info-border: #99F6E4;
+
+  --color-neutral: #526561;
+  --color-neutral-bg: #EEF2F0;
+  --color-neutral-border: #CFD8D3;
+
+  /* 2+2 车厢选座色系 */
+  --seat-available-bg: #FFFFFF;
+  --seat-available-border: #6E9E97;
+  --seat-available-head: #D8EAE6;
+  --seat-available-text: #134E4A;
+
+  --seat-selected-bg: #134E4A;
+  --seat-selected-border: #0D3835;
+  --seat-selected-head: #E85D04;
+  --seat-selected-text: #FFFFFF;
+
+  --seat-locked-bg: #E6ECE8;
+  --seat-locked-border: #C2CDC6;
+  --seat-locked-head: #CFD8D3;
+  --seat-locked-text: #7A8C88;
+
+  /* 圆角阶梯 */
+  --radius-xs: 6px;
+  --radius-sm: 8px;
+  --radius-md: 12px;
+  --radius-lg: 16px;
+  --radius-pill: 999px;
+
+  /* 柔和墨绿系环境阴影 */
+  --shadow-xs: 0 1px 2px rgba(17, 34, 31, 0.04);
+  --shadow-sm: 0 2px 8px rgba(17, 34, 31, 0.06), 0 1px 2px rgba(17, 34, 31, 0.03);
+  --shadow-md: 0 10px 26px rgba(17, 34, 31, 0.08), 0 2px 6px rgba(17, 34, 31, 0.04);
+  --shadow-lg: 0 24px 56px rgba(13, 56, 53, 0.16), 0 6px 16px rgba(13, 56, 53, 0.06);
+
+  /* 动效曲线 */
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
+
+  /* 字体栈 */
+  --font-sans: "HarmonyOS Sans SC", "MiSans", "Noto Sans SC", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Segoe UI", sans-serif;
+  --font-mono: "JetBrains Mono", "DIN Alternate", "Cascadia Mono", "Consolas", "SFMono-Regular", monospace;
+
+  /* 深度覆盖 Element Plus 主题变量 */
+  --el-color-primary: #134E4A;
+  --el-color-primary-dark-2: #0D3835;
+  --el-color-primary-light-3: #2A6F6A;
+  --el-color-primary-light-5: #5E9893;
+  --el-color-primary-light-7: #9BC0BC;
+  --el-color-primary-light-8: #C2DAD7;
+  --el-color-primary-light-9: #E7F3F1;
+
+  --el-color-success: #15803D;
+  --el-color-success-light-9: #ECFDF5;
+  --el-color-warning: #C2410C;
+  --el-color-warning-light-9: #FFF7ED;
+  --el-color-danger: #B91C1C;
+  --el-color-danger-light-9: #FEF2F2;
+  --el-color-info: #526561;
+
+  --el-border-color: #CFD8D3;
+  --el-border-color-light: #DCE3DE;
+  --el-border-color-lighter: #E8EEEA;
+  --el-bg-color-page: #F3F5F2;
+  --el-text-color-primary: #11221F;
+  --el-text-color-regular: #3D524E;
+  --el-text-color-secondary: #647874;
+  --el-text-color-placeholder: #8B9D99;
+  --el-fill-color-light: #F3F6F4;
+  --el-fill-color-lighter: #F8FAF9;
+
+  --el-border-radius-base: 8px;
+  --el-border-radius-small: 6px;
+  --el-border-radius-round: 999px;
+  --el-font-family: var(--font-sans);
+
+  --el-box-shadow: var(--shadow-md);
+  --el-box-shadow-light: var(--shadow-sm);
+  --el-box-shadow-lighter: var(--shadow-xs);
+  --el-box-shadow-dark: var(--shadow-lg);
+}

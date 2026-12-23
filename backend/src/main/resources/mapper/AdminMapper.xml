@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.campusbus.mapper.AdminMapper">
+
+    <select id="selectByUsernameActive" resultType="com.campusbus.entity.Admin">
+        SELECT id, username, password_hash, real_name, phone, is_deleted, created_at, updated_at
+        FROM admin
+        WHERE username = #{username}
+          AND is_deleted = 0
+    </select>
+
+    <select id="selectByIdActive" resultType="com.campusbus.entity.Admin">
+        SELECT id, username, real_name, phone, is_deleted, created_at, updated_at
+        FROM admin
+        WHERE id = #{id}
+          AND is_deleted = 0
+    </select>
+
+</mapper>

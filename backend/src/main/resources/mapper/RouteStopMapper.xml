@@ -1,0 +1,71 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.campusbus.mapper.RouteStopMapper">
+
+    <select id="selectActiveByRouteId" resultType="com.campusbus.vo.RouteStopVO">
+        SELECT id, route_id, stop_order, stop_name, stop_type, longitude, latitude, arrive_offset_min, boarding_tip
+        FROM route_stop
+        WHERE route_id = #{routeId}
+          AND is_deleted = 0
+        ORDER BY stop_order ASC, id ASC
+    </select>
+
+    <select id="selectByIdAndRouteActive" resultType="com.campusbus.entity.RouteStop">
+        SELECT id, route_id, stop_order, stop_name, stop_type, longitude, latitude, arrive_offset_min, boarding_tip,
+               is_deleted, created_at, updated_at
+        FROM route_stop
+        WHERE id = #{id}
+          AND route_id = #{routeId}
+          AND is_deleted = 0
+    </select>
+
+    <select id="countDuplicateStopOrder" resultType="int">
+        SELECT COUNT(*)
+        FROM route_stop
+        WHERE route_id = #{routeId}
+          AND stop_order = #{stopOrder}
+          AND is_deleted = 0
+        <if test="excludeId != null">
+            AND id != #{excludeId}
+        </if>
+    </select>
+
+    <insert id="insert" useGeneratedKeys="true" keyProperty="id">
+        INSERT INTO route_stop (
+            route_id, stop_order, stop_name, stop_type, longitude, latitude, arrive_offset_min, boarding_tip, is_deleted
+        ) VALUES (
+            #{routeId}, #{stopOrder}, #{stopName}, #{stopType}, #{longitude}, #{latitude}, #{arriveOffsetMin}, #{boardingTip}, 0
+        )
+    </insert>
+
+    <update id="update">
+        UPDATE route_stop
+        SET stop_order = #{stopOrder},
+            stop_name = #{stopName},
+            stop_type = #{stopType},
+            longitude = #{longitude},
+            latitude = #{latitude},
+            arrive_offset_min = #{arriveOffsetMin},
+            boarding_tip = #{boardingTip}
+        WHERE id = #{id}
+          AND route_id = #{routeId}
+          AND is_deleted = 0
+    </update>
+
+    <update id="softDelete">
+        UPDATE route_stop
+        SET is_deleted = 1
+        WHERE id = #{id}
+          AND route_id = #{routeId}
+          AND is_deleted = 0
+    </update>
+
+    <update id="softDeleteByRouteId">
+        UPDATE route_stop
+        SET is_deleted = 1
+        WHERE route_id = #{routeId}
+          AND is_deleted = 0
+    </update>
+
+</mapper>

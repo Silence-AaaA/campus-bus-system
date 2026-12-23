@@ -1,0 +1,74 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.campusbus.mapper.ScheduleSeatMapper">
+
+    <insert id="batchInsert">
+        INSERT INTO schedule_seat (schedule_id, seat_no, seat_row, seat_col, seat_status, is_deleted)
+        VALUES
+        <foreach collection="seats" item="seat" separator=",">
+            (#{seat.scheduleId}, #{seat.seatNo}, #{seat.seatRow}, #{seat.seatCol}, #{seat.seatStatus}, 0)
+        </foreach>
+    </insert>
+
+    <!-- 乘客端脱敏座位图：仅返回座位号与占用状态，严禁泄露他人信息 -->
+    <select id="selectPassengerSeatsByScheduleId" resultType="com.campusbus.vo.PassengerSeatVO">
+        SELECT id, seat_no, seat_row, seat_col, seat_status
+        FROM schedule_seat
+        WHERE schedule_id = #{scheduleId}
+          AND is_deleted = 0
+        ORDER BY seat_row ASC, seat_col ASC
+    </select>
+
+    <!-- 管理端实时座位图：显式列字段，严禁 password_hash；仅关联有效占位订单防历史退票重复行 -->
+    <select id="selectAdminSeatsByScheduleId" resultType="com.campusbus.vo.AdminSeatVO">
+        SELECT ss.id,
+               ss.seat_no,
+               ss.seat_row,
+               ss.seat_col,
+               ss.seat_status,
+               p.name AS passenger_name,
+               p.student_no,
+               p.phone,
+               o.order_no,
+               o.order_status
+        FROM schedule_seat ss
+        LEFT JOIN ticket_order o
+            ON ss.id = o.seat_id
+           AND o.active_flag = 1
+           AND o.is_deleted = 0
+        LEFT JOIN passenger p
+            ON o.passenger_id = p.id
+        WHERE ss.schedule_id = #{scheduleId}
+          AND ss.is_deleted = 0
+        ORDER BY ss.seat_row ASC, ss.seat_col ASC
+    </select>
+
+    <!-- 订票事务 U1：原子锁座并校验座位归属 -->
+    <update id="lockSeatAtomic">
+        UPDATE schedule_seat
+        SET seat_status = 'LOCKED'
+        WHERE id = #{seatId}
+          AND schedule_id = #{scheduleId}
+          AND seat_status = 'AVAILABLE'
+          AND is_deleted = 0
+    </update>
+
+    <!-- 退票审批通过第 2 步：原子释座 -->
+    <update id="releaseSeatAtomic">
+        UPDATE schedule_seat
+        SET seat_status = 'AVAILABLE'
+        WHERE id = #{seatId}
+          AND schedule_id = #{scheduleId}
+          AND seat_status = 'LOCKED'
+          AND is_deleted = 0
+    </update>
+
+    <update id="softDeleteByScheduleId">
+        UPDATE schedule_seat
+        SET is_deleted = 1
+        WHERE schedule_id = #{scheduleId}
+          AND is_deleted = 0
+    </update>
+
+</mapper>

@@ -1,0 +1,603 @@
+<template>
+  <el-dialog
+    :model-value="visible"
+    :title="dialogTitle"
+    width="960px"
+    destroy-on-close
+    @update:model-value="$emit('update:visible', $event)"
+    @opened="handleOpened"
+    @closed="destroyMap"
+  >
+    <div v-if="loading" class="state-loading-box">正在加载线路与站点信息…</div>
+    <template v-else>
+      <div v-if="routeInfo" class="route-summary-bar">
+        <span class="route-code-pill">{{ routeInfo.routeCode }}</span>
+        <strong class="summary-name">{{ routeInfo.routeName }}</strong>
+        <span class="summary-route-chip">
+          {{ routeInfo.originCampus }}
+          <span class="route-arrow">→</span>
+          {{ routeInfo.destCampus }}
+        </span>
+        <span class="summary-meta mono-num">预计车程 {{ routeInfo.durationMin }} 分钟</span>
+        <span v-if="departDate && departTime" class="summary-meta depart-pill mono-num">
+          发车 {{ departDate }} {{ formatTime(departTime) }}
+        </span>
+      </div>
+
+      <div v-if="tileFailed" class="flat-alert warning" style="margin-bottom: 14px;">
+        地图瓦片暂无法加载，仍可查看站点顺序与预计到站时刻。
+      </div>
+
+      <div class="map-modal-grid">
+        <div class="map-pane">
+          <div ref="mapEl" class="leaflet-canvas"></div>
+          <div v-if="stops.length === 0" class="map-empty-overlay">
+            该线路暂未配置途经站点
+          </div>
+          <!-- 悬浮式图例胶囊 -->
+          <div class="floating-legend">
+            <span class="legend-item"><i class="legend-dot start"></i>起点</span>
+            <span class="legend-item"><i class="legend-dot waypoint"></i>途经</span>
+            <span class="legend-item"><i class="legend-dot end"></i>终点</span>
+          </div>
+        </div>
+
+        <div class="timeline-pane">
+          <div class="timeline-header">
+            <span class="tl-title">站点导视时间轴</span>
+            <span class="tl-count mono-num">{{ stops.length }} 站</span>
+          </div>
+          <div v-if="stops.length === 0" class="empty-timeline">暂无站点数据</div>
+          <ul v-else class="timeline-list">
+            <li
+              v-for="stop in stops"
+              :key="stop.id"
+              class="timeline-item"
+              :class="{ active: activeStopId === stop.id }"
+              @click="focusStop(stop)"
+            >
+              <div class="tl-marker-col">
+                <span class="tl-dot" :class="stopClass(stop.stopType)">{{ stop.stopOrder }}</span>
+                <span class="tl-line"></span>
+              </div>
+              <div class="tl-content">
+                <div class="tl-top-row">
+                  <span class="tl-name">{{ stop.stopName }}</span>
+                  <span class="flat-badge no-dot" :class="stopBadgeClass(stop.stopType)">
+                    {{ stopLabel(stop.stopType) }}
+                  </span>
+                </div>
+                <div class="tl-time-row mono-num">
+                  <span
+                    class="tl-time"
+                    :class="{ nextday: isNextDayEta(stop.arriveOffsetMin) }"
+                  >
+                    {{ calcEtaText(departDate, departTime, stop.arriveOffsetMin) }}
+                  </span>
+                </div>
+                <div v-if="stop.boardingTip" class="tl-tip">{{ stop.boardingTip }}</div>
+                <div class="tl-coord mono-num">
+                  {{ Number(stop.longitude).toFixed(6) }}, {{ Number(stop.latitude).toFixed(6) }}
+                </div>
+              </div>
+            </li>
+          </ul>
+        </div>
+      </div>
+    </template>
+    <template #footer>
+      <el-button @click="$emit('update:visible', false)">关闭</el-button>
+    </template>
+  </el-dialog>
+</template>
+
+<script setup>
+import { computed, ref } from 'vue'
+import L from 'leaflet'
+import { getRouteStopsApi } from '@/api/common'
+import { calcEtaText, formatTime, STOP_TYPE_META } from '@/utils/format'
+import { attachCampusLandmarks, createAmapStreetLayer, HIST_CAMPUS_CENTER, resolveRoutePolyline } from '@/utils/mapTiles'
+
+const props = defineProps({
+  visible: { type: Boolean, default: false },
+  routeId: { type: [Number, String], default: null },
+  departDate: { type: String, default: '' },
+  departTime: { type: String, default: '' }
+})
+
+defineEmits(['update:visible'])
+
+const loading = ref(false)
+const routeInfo = ref(null)
+const stops = ref([])
+const tileFailed = ref(false)
+const activeStopId = ref(null)
+const mapEl = ref(null)
+
+let mapInstance = null
+let markersById = new Map()
+let stopsById = new Map()
+let errorCount = 0
+
+const dialogTitle = computed(() => {
+  if (!routeInfo.value) return '线路地图与站点时间轴'
+  return `线路地图 · ${routeInfo.value.routeName}`
+})
+
+function escapeHtml(text) {
+  return String(text ?? '')
+    .replaceAll('&', '&amp;')
+    .replaceAll('<', '&lt;')
+    .replaceAll('>', '&gt;')
+    .replaceAll('"', '&quot;')
+    .replaceAll("'", '&#39;')
+}
+
+function stopClass(type) {
+  return STOP_TYPE_META[type]?.className || 'waypoint'
+}
+
+function stopLabel(type) {
+  return STOP_TYPE_META[type]?.label || '途经'
+}
+
+function stopBadgeClass(type) {
+  if (type === 'START') return 'success'
+  if (type === 'END') return 'danger'
+  return 'info'
+}
+
+function isNextDayEta(offsetMin) {
+  return calcEtaText(props.departDate, props.departTime, offsetMin).startsWith('次日')
+}
+
+function buildMarkerIcon(stop, isActive) {
+  const cls = stopClass(stop.stopType)
+  return L.divIcon({
+    className: '',
+    html: `<div class="stop-div-icon ${cls}${isActive ? ' active' : ''}">${stop.stopOrder}</div>`,
+    iconSize: [28, 28],
+    iconAnchor: [14, 14]
+  })
+}
+
+function updateActiveMarker(nextId) {
+  if (activeStopId.value && markersById.has(activeStopId.value)) {
+    const prevStop = stopsById.get(activeStopId.value)
+    if (prevStop) markersById.get(activeStopId.value).setIcon(buildMarkerIcon(prevStop, false))
+  }
+  activeStopId.value = nextId
+  if (nextId && markersById.has(nextId)) {
+    const curStop = stopsById.get(nextId)
+    if (curStop) markersById.get(nextId).setIcon(buildMarkerIcon(curStop, true))
+  }
+}
+
+async function handleOpened() {
+  if (!props.routeId) return
+  loading.value = true
+  tileFailed.value = false
+  errorCount = 0
+  activeStopId.value = null
+  try {
+    const data = await getRouteStopsApi(props.routeId)
+    routeInfo.value = data
+    stops.value = Array.isArray(data?.stops) ? data.stops : []
+  } catch {
+    routeInfo.value = null
+    stops.value = []
+  } finally {
+    loading.value = false
+  }
+  requestAnimationFrame(() => {
+    initMap()
+  })
+}
+
+function initMap() {
+  destroyMap()
+  if (!mapEl.value) return
+
+  mapInstance = L.map(mapEl.value, {
+    center: HIST_CAMPUS_CENTER,
+    zoom: 16,
+    maxZoom: 19,
+    minZoom: 11,
+    zoomControl: true
+  })
+
+  createAmapStreetLayer(() => {
+    errorCount += 1
+    if (errorCount >= 2) {
+      tileFailed.value = true
+    }
+  }).addTo(mapInstance)
+
+  attachCampusLandmarks(mapInstance)
+
+  markersById = new Map()
+  stopsById = new Map()
+  const latLngs = []
+  for (const stop of stops.value) {
+    const lat = Number(stop.latitude)
+    const lng = Number(stop.longitude)
+    if (Number.isNaN(lat) || Number.isNaN(lng)) continue
+    const pt = [lat, lng]
+    latLngs.push(pt)
+
+    const eta = calcEtaText(props.departDate, props.departTime, stop.arriveOffsetMin)
+    const tipHtml = stop.boardingTip
+      ? `<div style="margin-top:4px;color:#3D524E;font-size:12px;">${escapeHtml(stop.boardingTip)}</div>`
+      : ''
+    const marker = L.marker(pt, { icon: buildMarkerIcon(stop, false) })
+      .addTo(mapInstance)
+      .bindTooltip(escapeHtml(stop.stopName), {
+        permanent: true,
+        direction: stop.stopName?.includes('西南门') ? 'bottom' : stop.stopName?.includes('明德苑') ? 'left' : 'top',
+        offset: stop.stopName?.includes('西南门') ? [0, 8] : stop.stopName?.includes('明德苑') ? [-10, 0] : [0, -10],
+        className: 'stop-name-tooltip'
+      })
+      .bindPopup(
+        `<strong style="color:#11221F;">${stop.stopOrder}. ${escapeHtml(stop.stopName)}</strong>` +
+        `<div style="margin-top:2px;color:#134E4A;font-weight:600;">${escapeHtml(eta)}</div>` +
+        tipHtml
+      )
+    marker.on('click', () => {
+      updateActiveMarker(stop.id)
+    })
+    markersById.set(stop.id, marker)
+    stopsById.set(stop.id, stop)
+  }
+
+  if (latLngs.length >= 2) {
+    const roadPath = resolveRoutePolyline(routeInfo.value?.routeCode, latLngs)
+    // 白色衬底折线 + 深松墨绿主干线，严格贴合校内真实道路
+    L.polyline(roadPath, { color: '#FFFFFF', weight: 9, opacity: 0.94, lineJoin: 'round', lineCap: 'round' }).addTo(mapInstance)
+    L.polyline(roadPath, { color: '#134E4A', weight: 5, opacity: 0.98, lineJoin: 'round', lineCap: 'round' }).addTo(mapInstance)
+    mapInstance.fitBounds(L.latLngBounds(roadPath), { padding: [46, 46], maxZoom: 18 })
+  } else if (latLngs.length === 1) {
+    mapInstance.setView(latLngs[0], 17)
+  }
+
+  setTimeout(() => {
+    mapInstance?.invalidateSize()
+  }, 120)
+}
+
+function focusStop(stop) {
+  updateActiveMarker(stop.id)
+  if (!mapInstance) return
+  const lat = Number(stop.latitude)
+  const lng = Number(stop.longitude)
+  if (!Number.isNaN(lat) && !Number.isNaN(lng)) {
+    mapInstance.setView([lat, lng], Math.max(mapInstance.getZoom(), 14))
+  }
+  const marker = markersById.get(stop.id)
+  if (marker) {
+    marker.openPopup()
+  }
+}
+
+function destroyMap() {
+  if (mapInstance) {
+    mapInstance.remove()
+    mapInstance = null
+  }
+  markersById.clear()
+  stopsById.clear()
+}
+</script>
+
+<style scoped>
+.route-summary-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 12px;
+  padding: 12px 16px;
+  margin-bottom: 14px;
+  background-color: var(--bg-subtle);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-md);
+}
+
+.summary-name {
+  font-size: 14.5px;
+  color: var(--text-primary);
+}
+
+.summary-route-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 2px 10px;
+  border-radius: var(--radius-pill);
+  background-color: var(--bg-surface);
+  border: 1px solid var(--border-color);
+  font-size: 12.5px;
+  color: var(--text-secondary);
+}
+
+.route-arrow {
+  color: var(--accent-amber);
+  font-weight: 700;
+}
+
+.summary-meta {
+  font-size: 12.5px;
+  color: var(--text-muted);
+}
+
+.depart-pill {
+  margin-left: auto;
+  padding: 3px 10px;
+  border-radius: var(--radius-pill);
+  background-color: var(--brand-pine-soft);
+  border: 1px solid var(--brand-pine-border);
+  color: var(--brand-pine);
+  font-weight: 600;
+}
+
+.map-modal-grid {
+  display: grid;
+  grid-template-columns: 1fr 330px;
+  gap: 16px;
+  min-height: 440px;
+}
+
+.map-pane {
+  position: relative;
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-md);
+  overflow: hidden;
+  background-color: #E7ECE9;
+  box-shadow: var(--shadow-xs);
+}
+
+.leaflet-canvas {
+  height: 100%;
+  min-height: 440px;
+  width: 100%;
+}
+
+.map-empty-overlay {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--text-secondary);
+  font-size: 13px;
+  background-color: rgba(243, 245, 242, 0.88);
+  z-index: 400;
+  pointer-events: none;
+}
+
+.floating-legend {
+  position: absolute;
+  left: 12px;
+  bottom: 12px;
+  z-index: 420;
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+  padding: 6px 12px;
+  border-radius: var(--radius-pill);
+  background-color: rgba(255, 255, 255, 0.92);
+  backdrop-filter: blur(8px);
+  border: 1px solid var(--border-color);
+  box-shadow: var(--shadow-sm);
+  font-size: 11.5px;
+  color: var(--text-secondary);
+}
+
+.legend-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-weight: 500;
+}
+
+.legend-dot {
+  display: inline-block;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+}
+
+.legend-dot.start {
+  background-color: #15803D;
+}
+
+.legend-dot.waypoint {
+  background-color: #0F766E;
+}
+
+.legend-dot.end {
+  background-color: #B91C1C;
+}
+
+.legend-divider {
+  width: 1px;
+  height: 12px;
+  background-color: var(--border-strong);
+}
+
+.legend-coord {
+  color: var(--text-muted);
+}
+
+.timeline-pane {
+  display: flex;
+  flex-direction: column;
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-md);
+  background-color: #FFFFFF;
+  max-height: 444px;
+  overflow: hidden;
+  box-shadow: var(--shadow-xs);
+}
+
+.timeline-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 12px 16px;
+  background-color: #F6F9F7;
+  border-bottom: 1px solid var(--border-color);
+}
+
+.tl-title {
+  font-size: 13.5px;
+  font-weight: 700;
+  color: var(--text-primary);
+}
+
+.tl-count {
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--brand-pine);
+  background-color: var(--brand-pine-soft);
+  padding: 1px 8px;
+  border-radius: var(--radius-pill);
+}
+
+.empty-timeline {
+  padding: 40px 14px;
+  text-align: center;
+  color: var(--text-muted);
+  font-size: 13px;
+}
+
+.timeline-list {
+  list-style: none;
+  margin: 0;
+  padding: 10px;
+  overflow-y: auto;
+  flex: 1;
+}
+
+.timeline-item {
+  display: flex;
+  gap: 12px;
+  padding: 9px 10px;
+  border: 1px solid transparent;
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+  transition: background-color 0.16s ease, border-color 0.16s ease;
+}
+
+.timeline-item:hover {
+  background-color: var(--bg-hover);
+}
+
+.timeline-item.active {
+  background-color: var(--brand-pine-soft);
+  border-color: var(--brand-pine-border);
+}
+
+.tl-marker-col {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  width: 24px;
+  flex-shrink: 0;
+}
+
+.tl-dot {
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 700;
+  color: #FFFFFF;
+  box-shadow: 0 2px 6px rgba(17, 34, 31, 0.18);
+}
+
+.tl-dot.start {
+  background-color: #15803D;
+}
+
+.tl-dot.waypoint {
+  background-color: #0F766E;
+}
+
+.tl-dot.end {
+  background-color: #B91C1C;
+}
+
+.tl-line {
+  width: 3px;
+  flex: 1;
+  min-height: 18px;
+  background: linear-gradient(180deg, var(--brand-pine-border) 0%, #D3DFDA 100%);
+  border-radius: 999px;
+  margin-top: 5px;
+}
+
+.timeline-item:last-child .tl-line {
+  display: none;
+}
+
+.tl-content {
+  flex: 1;
+  min-width: 0;
+}
+
+.tl-top-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.tl-name {
+  font-weight: 700;
+  font-size: 13.5px;
+  color: var(--text-primary);
+}
+
+.tl-time-row {
+  margin-top: 3px;
+}
+
+.tl-time {
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--brand-pine);
+}
+
+.tl-time.nextday {
+  color: var(--accent-amber-text);
+  background-color: var(--accent-amber-soft);
+  border: 1px solid var(--accent-amber-border);
+  padding: 0 6px;
+  border-radius: 4px;
+}
+
+.tl-tip {
+  margin-top: 4px;
+  font-size: 12px;
+  color: var(--text-secondary);
+}
+
+.tl-coord {
+  margin-top: 3px;
+  font-size: 11px;
+  color: var(--text-muted);
+}
+
+@media (max-width: 900px) {
+  .map-modal-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .leaflet-canvas {
+    min-height: 300px;
+  }
+}
+</style>

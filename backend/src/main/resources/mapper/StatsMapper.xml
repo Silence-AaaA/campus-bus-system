@@ -1,0 +1,147 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.campusbus.mapper.StatsMapper">
+
+    <!-- 顶部汇总卡：按 schedule_id 1:1 预聚合防行倍增 -->
+    <select id="selectSummary" resultType="com.campusbus.vo.StatsSummaryVO">
+        SELECT COUNT(s.id) AS total_schedules,
+               COALESCE(SUM(agg.valid_tickets), 0) AS valid_tickets,
+               COALESCE(SUM(agg.actual_revenue), 0.00) AS total_revenue,
+               COALESCE(SUM(agg.pending_refunds), 0) AS pending_refunds,
+               COALESCE(SUM(agg.refund_amount), 0.00) AS refund_amount
+        FROM schedule s
+        LEFT JOIN (
+            SELECT schedule_id,
+                   SUM(CASE WHEN order_status IN ('BOOKED', 'REFUND_PENDING', 'REFUND_REJECTED') THEN 1 ELSE 0 END) AS valid_tickets,
+                   SUM(CASE WHEN order_status = 'REFUND_PENDING' THEN 1 ELSE 0 END) AS pending_refunds,
+                   COALESCE(SUM(CASE WHEN order_status IN ('BOOKED', 'REFUND_PENDING', 'REFUND_REJECTED') THEN amount ELSE 0 END), 0.00) AS actual_revenue,
+                   COALESCE(SUM(CASE WHEN order_status = 'REFUNDED' THEN amount ELSE 0 END), 0.00) AS refund_amount
+            FROM ticket_order
+            WHERE is_deleted = 0
+            GROUP BY schedule_id
+        ) agg ON s.id = agg.schedule_id
+        WHERE s.is_deleted = 0
+        <if test="startDate != null">
+            AND s.depart_date &gt;= #{startDate}
+        </if>
+        <if test="endDate != null">
+            AND s.depart_date &lt;= #{endDate}
+        </if>
+    </select>
+
+    <!-- SQL-G1：按班次统计（全量非聚合列入 GROUP BY 兼容 ONLY_FULL_GROUP_BY，输出 s.status） -->
+    <select id="selectBySchedule" resultType="com.campusbus.vo.ScheduleStatsVO">
+        SELECT s.id AS schedule_id,
+               s.route_id,
+               r.route_code,
+               r.route_name,
+               s.bus_plate,
+               s.depart_date,
+               s.depart_time,
+               s.status,
+               s.total_seats,
+               s.remaining_seats,
+               COALESCE(SUM(CASE WHEN o.order_status IN ('BOOKED', 'REFUND_PENDING', 'REFUND_REJECTED') THEN 1 ELSE 0 END), 0) AS valid_tickets,
+               COALESCE(SUM(CASE WHEN o.order_status = 'REFUND_PENDING' THEN 1 ELSE 0 END), 0) AS pending_refunds,
+               COALESCE(SUM(CASE WHEN o.order_status = 'REFUNDED' THEN 1 ELSE 0 END), 0) AS refunded_tickets,
+               COALESCE(SUM(CASE WHEN o.order_status IN ('BOOKED', 'REFUND_PENDING', 'REFUND_REJECTED') THEN o.amount ELSE 0 END), 0.00) AS actual_revenue,
+               COALESCE(SUM(CASE WHEN o.order_status = 'REFUNDED' THEN o.amount ELSE 0 END), 0.00) AS refund_amount,
+               ROUND(
+                   COALESCE(SUM(CASE WHEN o.order_status IN ('BOOKED', 'REFUND_PENDING', 'REFUND_REJECTED') THEN 1 ELSE 0 END), 0) * 100.0 / s.total_seats,
+                   1
+               ) AS occupancy_rate
+        FROM schedule s
+        INNER JOIN route r
+            ON s.route_id = r.id
+        LEFT JOIN ticket_order o
+            ON s.id = o.schedule_id
+           AND o.is_deleted = 0
+        WHERE s.is_deleted = 0
+          AND r.is_deleted = 0
+        <if test="startDate != null">
+            AND s.depart_date &gt;= #{startDate}
+        </if>
+        <if test="endDate != null">
+            AND s.depart_date &lt;= #{endDate}
+        </if>
+        <if test="routeId != null">
+            AND s.route_id = #{routeId}
+        </if>
+        GROUP BY s.id, s.route_id, r.route_code, r.route_name, s.bus_plate,
+                 s.depart_date, s.depart_time, s.status, s.total_seats, s.remaining_seats
+        ORDER BY s.depart_date ASC, s.depart_time ASC, s.id ASC
+        LIMIT #{offset}, #{pageSize}
+    </select>
+
+    <select id="countBySchedule" resultType="long">
+        SELECT COUNT(*)
+        FROM schedule s
+        INNER JOIN route r
+            ON s.route_id = r.id
+        WHERE s.is_deleted = 0
+          AND r.is_deleted = 0
+        <if test="startDate != null">
+            AND s.depart_date &gt;= #{startDate}
+        </if>
+        <if test="endDate != null">
+            AND s.depart_date &lt;= #{endDate}
+        </if>
+        <if test="routeId != null">
+            AND s.route_id = #{routeId}
+        </if>
+    </select>
+
+    <!-- SQL-G2：按线路汇总（防行倍增：子查询先按 schedule_id 1:1 预聚合 ticket_order） -->
+    <select id="selectByRoute" resultType="com.campusbus.vo.RouteStatsVO">
+        SELECT r.id AS route_id,
+               r.route_code,
+               r.route_name,
+               r.origin_campus,
+               r.dest_campus,
+               r.status AS route_status,
+               COUNT(s.id) AS schedule_count,
+               COALESCE(SUM(s.total_seats), 0) AS total_seats,
+               COALESCE(SUM(agg.valid_tickets), 0) AS valid_tickets,
+               COALESCE(SUM(agg.pending_refunds), 0) AS pending_refunds,
+               COALESCE(SUM(agg.refunded_tickets), 0) AS refunded_tickets,
+               COALESCE(SUM(agg.actual_revenue), 0.00) AS actual_revenue,
+               COALESCE(SUM(agg.refund_amount), 0.00) AS refund_amount,
+               CASE
+                   WHEN COALESCE(SUM(s.total_seats), 0) = 0 THEN 0.0
+                   ELSE ROUND(COALESCE(SUM(agg.valid_tickets), 0) * 100.0 / SUM(s.total_seats), 1)
+               END AS occupancy_rate
+        FROM route r
+        LEFT JOIN schedule s
+            ON r.id = s.route_id
+           AND s.is_deleted = 0
+            <if test="startDate != null">
+                AND s.depart_date &gt;= #{startDate}
+            </if>
+            <if test="endDate != null">
+                AND s.depart_date &lt;= #{endDate}
+            </if>
+        LEFT JOIN (
+            SELECT schedule_id,
+                   SUM(CASE WHEN order_status IN ('BOOKED', 'REFUND_PENDING', 'REFUND_REJECTED') THEN 1 ELSE 0 END) AS valid_tickets,
+                   SUM(CASE WHEN order_status = 'REFUND_PENDING' THEN 1 ELSE 0 END) AS pending_refunds,
+                   SUM(CASE WHEN order_status = 'REFUNDED' THEN 1 ELSE 0 END) AS refunded_tickets,
+                   COALESCE(SUM(CASE WHEN order_status IN ('BOOKED', 'REFUND_PENDING', 'REFUND_REJECTED') THEN amount ELSE 0 END), 0.00) AS actual_revenue,
+                   COALESCE(SUM(CASE WHEN order_status = 'REFUNDED' THEN amount ELSE 0 END), 0.00) AS refund_amount
+            FROM ticket_order
+            WHERE is_deleted = 0
+            GROUP BY schedule_id
+        ) agg ON s.id = agg.schedule_id
+        WHERE r.is_deleted = 0
+        GROUP BY r.id, r.route_code, r.route_name, r.origin_campus, r.dest_campus, r.status
+        ORDER BY r.route_code ASC, r.id ASC
+        LIMIT #{offset}, #{pageSize}
+    </select>
+
+    <select id="countByRoute" resultType="long">
+        SELECT COUNT(*)
+        FROM route
+        WHERE is_deleted = 0
+    </select>
+
+</mapper>

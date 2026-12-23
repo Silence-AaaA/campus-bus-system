@@ -1,0 +1,220 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.campusbus.mapper.RouteMapper">
+
+    <resultMap id="RouteWithStopsResultMap" type="com.campusbus.vo.RouteWithStopsVO">
+        <id property="id" column="id"/>
+        <result property="routeCode" column="route_code"/>
+        <result property="routeName" column="route_name"/>
+        <result property="originCampus" column="origin_campus"/>
+        <result property="destCampus" column="dest_campus"/>
+        <result property="durationMin" column="duration_min"/>
+        <result property="basePrice" column="base_price"/>
+        <result property="status" column="status"/>
+        <collection property="stops" ofType="com.campusbus.vo.RouteStopVO" notNullColumn="stop_id">
+            <id property="id" column="stop_id"/>
+            <result property="routeId" column="stop_route_id"/>
+            <result property="stopOrder" column="stop_order"/>
+            <result property="stopName" column="stop_name"/>
+            <result property="stopType" column="stop_type"/>
+            <result property="longitude" column="longitude"/>
+            <result property="latitude" column="latitude"/>
+            <result property="arriveOffsetMin" column="arrive_offset_min"/>
+            <result property="boardingTip" column="boarding_tip"/>
+        </collection>
+    </resultMap>
+
+    <select id="selectByIdActive" resultType="com.campusbus.entity.Route">
+        SELECT id, route_code, route_name, origin_campus, dest_campus, duration_min, base_price, status,
+               is_deleted, created_at, updated_at
+        FROM route
+        WHERE id = #{id}
+          AND is_deleted = 0
+    </select>
+
+    <select id="selectForUpdate" resultType="com.campusbus.entity.Route">
+        SELECT id, route_code, route_name, origin_campus, dest_campus, duration_min, base_price, status,
+               is_deleted, created_at, updated_at
+        FROM route
+        WHERE id = #{id}
+          AND is_deleted = 0
+        FOR UPDATE
+    </select>
+
+    <select id="selectForShare" resultType="com.campusbus.entity.Route">
+        SELECT id, route_code, route_name, origin_campus, dest_campus, duration_min, base_price, status,
+               is_deleted, created_at, updated_at
+        FROM route
+        WHERE id = #{id}
+          AND is_deleted = 0
+        FOR SHARE
+    </select>
+
+    <!-- SQL-J3：线路与途经站点（LEFT JOIN 兼容 0 站点草稿线路，不限 r.status=1） -->
+    <select id="selectRouteWithStops" resultMap="RouteWithStopsResultMap">
+        SELECT r.id,
+               r.route_code,
+               r.route_name,
+               r.origin_campus,
+               r.dest_campus,
+               r.duration_min,
+               r.base_price,
+               r.status,
+               rs.id AS stop_id,
+               rs.route_id AS stop_route_id,
+               rs.stop_order,
+               rs.stop_name,
+               rs.stop_type,
+               rs.longitude,
+               rs.latitude,
+               rs.arrive_offset_min,
+               rs.boarding_tip
+        FROM route r
+        LEFT JOIN route_stop rs
+            ON r.id = rs.route_id
+           AND rs.is_deleted = 0
+        WHERE r.id = #{routeId}
+          AND r.is_deleted = 0
+        ORDER BY rs.stop_order ASC, rs.id ASC
+    </select>
+
+    <!-- AI 行程规划：一次拉取全部已启用线路及有效站点 -->
+    <select id="selectEnabledRoutesWithStops" resultMap="RouteWithStopsResultMap">
+        SELECT r.id,
+               r.route_code,
+               r.route_name,
+               r.origin_campus,
+               r.dest_campus,
+               r.duration_min,
+               r.base_price,
+               r.status,
+               rs.id AS stop_id,
+               rs.route_id AS stop_route_id,
+               rs.stop_order,
+               rs.stop_name,
+               rs.stop_type,
+               rs.longitude,
+               rs.latitude,
+               rs.arrive_offset_min,
+               rs.boarding_tip
+        FROM route r
+        LEFT JOIN route_stop rs
+            ON r.id = rs.route_id
+           AND rs.is_deleted = 0
+        WHERE r.is_deleted = 0
+          AND r.status = 1
+        ORDER BY r.route_code ASC, r.id ASC, rs.stop_order ASC, rs.id ASC
+    </select>
+
+    <select id="selectCommonRoutes" resultType="com.campusbus.vo.RouteVO">
+        SELECT r.id,
+               r.route_code,
+               r.route_name,
+               r.origin_campus,
+               r.dest_campus,
+               r.duration_min,
+               r.base_price,
+               r.status,
+               COALESCE(sc.stop_count, 0) AS stop_count,
+               r.created_at,
+               r.updated_at
+        FROM route r
+        LEFT JOIN (
+            SELECT route_id, COUNT(*) AS stop_count
+            FROM route_stop
+            WHERE is_deleted = 0
+            GROUP BY route_id
+        ) sc ON r.id = sc.route_id
+        WHERE r.is_deleted = 0
+        <if test="onlyEnabled">
+            AND r.status = 1
+        </if>
+        ORDER BY r.route_code ASC, r.id ASC
+    </select>
+
+    <select id="selectAdminPage" resultType="com.campusbus.vo.RouteVO">
+        SELECT r.id,
+               r.route_code,
+               r.route_name,
+               r.origin_campus,
+               r.dest_campus,
+               r.duration_min,
+               r.base_price,
+               r.status,
+               COALESCE(sc.stop_count, 0) AS stop_count,
+               r.created_at,
+               r.updated_at
+        FROM route r
+        LEFT JOIN (
+            SELECT route_id, COUNT(*) AS stop_count
+            FROM route_stop
+            WHERE is_deleted = 0
+            GROUP BY route_id
+        ) sc ON r.id = sc.route_id
+        WHERE r.is_deleted = 0
+        <if test="keyword != null and keyword != ''">
+            AND (
+                r.route_code LIKE CONCAT('%', #{keyword}, '%')
+                OR r.route_name LIKE CONCAT('%', #{keyword}, '%')
+                OR r.origin_campus LIKE CONCAT('%', #{keyword}, '%')
+                OR r.dest_campus LIKE CONCAT('%', #{keyword}, '%')
+            )
+        </if>
+        <if test="status != null">
+            AND r.status = #{status}
+        </if>
+        ORDER BY r.route_code ASC, r.id ASC
+        LIMIT #{offset}, #{pageSize}
+    </select>
+
+    <select id="countAdminPage" resultType="long">
+        SELECT COUNT(*)
+        FROM route r
+        WHERE r.is_deleted = 0
+        <if test="keyword != null and keyword != ''">
+            AND (
+                r.route_code LIKE CONCAT('%', #{keyword}, '%')
+                OR r.route_name LIKE CONCAT('%', #{keyword}, '%')
+                OR r.origin_campus LIKE CONCAT('%', #{keyword}, '%')
+                OR r.dest_campus LIKE CONCAT('%', #{keyword}, '%')
+            )
+        </if>
+        <if test="status != null">
+            AND r.status = #{status}
+        </if>
+    </select>
+
+    <insert id="insert" useGeneratedKeys="true" keyProperty="id">
+        INSERT INTO route (route_code, route_name, origin_campus, dest_campus, duration_min, base_price, status, is_deleted)
+        VALUES (#{routeCode}, #{routeName}, #{originCampus}, #{destCampus}, #{durationMin}, #{basePrice}, 0, 0)
+    </insert>
+
+    <update id="update">
+        UPDATE route
+        SET route_code = #{routeCode},
+            route_name = #{routeName},
+            origin_campus = #{originCampus},
+            dest_campus = #{destCampus},
+            duration_min = #{durationMin},
+            base_price = #{basePrice}
+        WHERE id = #{id}
+          AND is_deleted = 0
+    </update>
+
+    <update id="updateStatus">
+        UPDATE route
+        SET status = #{status}
+        WHERE id = #{id}
+          AND is_deleted = 0
+    </update>
+
+    <update id="softDelete">
+        UPDATE route
+        SET is_deleted = 1,
+            status = 0
+        WHERE id = #{id}
+          AND is_deleted = 0
+    </update>
+
+</mapper>

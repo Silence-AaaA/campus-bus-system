@@ -1,0 +1,66 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.campusbus.mapper.PassengerMapper">
+
+    <select id="selectByStudentNoActive" resultType="com.campusbus.entity.Passenger">
+        SELECT id, student_no, password_hash, name, gender, phone, email, identity_type, is_deleted, created_at, updated_at
+        FROM passenger
+        WHERE student_no = #{studentNo}
+          AND is_deleted = 0
+    </select>
+
+    <select id="selectByEmailActive" resultType="com.campusbus.entity.Passenger">
+        SELECT id, student_no, password_hash, name, gender, phone, email, identity_type, is_deleted, created_at, updated_at
+        FROM passenger
+        WHERE email = #{email}
+          AND is_deleted = 0
+    </select>
+
+    <select id="selectByIdActive" resultType="com.campusbus.entity.Passenger">
+        SELECT id, student_no, password_hash, name, gender, phone, email, identity_type, is_deleted, created_at, updated_at
+        FROM passenger
+        WHERE id = #{id}
+          AND is_deleted = 0
+    </select>
+
+    <select id="countByStudentNo" resultType="int">
+        SELECT COUNT(1)
+        FROM passenger
+        WHERE student_no = #{studentNo}
+    </select>
+
+    <select id="countByPhone" resultType="int">
+        SELECT COUNT(1)
+        FROM passenger
+        WHERE phone = #{phone}
+    </select>
+
+    <select id="countByEmail" resultType="int">
+        SELECT COUNT(1)
+        FROM passenger
+        WHERE email = #{email}
+    </select>
+
+    <insert id="insert" useGeneratedKeys="true" keyProperty="id">
+        INSERT INTO passenger (student_no, password_hash, name, gender, phone, email, identity_type, is_deleted)
+        VALUES (#{studentNo}, #{passwordHash}, #{name}, #{gender}, #{phone}, #{email}, #{identityType}, 0)
+    </insert>
+
+    <update id="updateProfile">
+        UPDATE passenger
+        SET name = #{name},
+            gender = #{gender},
+            phone = #{phone}
+        WHERE id = #{id}
+          AND is_deleted = 0
+    </update>
+
+    <update id="updatePassword">
+        UPDATE passenger
+        SET password_hash = #{passwordHash}
+        WHERE id = #{id}
+          AND is_deleted = 0
+    </update>
+
+</mapper>
