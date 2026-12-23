@@ -1,304 +1,261 @@
 <template>
-  <div class="login-page">
-    <main class="ticket-slab transit-enter" aria-label="校途班车登录">
-      <!-- 左联：留白纸面 + 极简几何轨线 -->
-      <section class="ticket-main">
-        <div class="brand-lockup">
-          <span class="brand-logo" aria-hidden="true">
-            <svg viewBox="0 0 32 32" width="20" height="20" fill="none">
-              <rect x="4" y="6" width="24" height="16" rx="4" fill="#FFFFFF" />
-              <rect x="7" y="9" width="18" height="7" rx="1.8" fill="#134E4A" />
-              <circle cx="9.5" cy="24.5" r="2.5" fill="#E85D04" />
-              <circle cx="22.5" cy="24.5" r="2.5" fill="#E85D04" />
-            </svg>
-          </span>
-          <div class="brand-copy">
-            <span class="brand-name">校途</span>
-            <span class="brand-sub mono-num">CAMPUS TRANSIT</span>
+  <main class="boarding-hall">
+    <div class="ticket-wrap">
+      <div class="paper-ticket transit-enter">
+        <section class="poster">
+          <div class="printer">
+            <img src="@/assets/brand.svg" width="34" alt="" />
+            <strong>校途班车</strong>
+            <span>河南科技学院</span>
           </div>
-        </div>
-
-        <div class="art-wrap" aria-hidden="true">
-          <svg viewBox="0 0 380 200" class="transit-art">
-            <circle cx="255" cy="96" r="78" fill="#F1F4F0" />
-            <circle cx="255" cy="96" r="54" fill="none" stroke="#DCE5DF" stroke-width="1.2" />
-            <path
-              d="M 16 156 C 95 156, 125 62, 222 62 C 292 62, 315 112, 366 112"
-              fill="none"
-              stroke="#134E4A"
-              stroke-width="2.5"
-              stroke-linecap="round"
-            />
-            <path
-              d="M 16 118 C 110 118, 150 152, 240 152 C 306 152, 326 48, 366 48"
-              fill="none"
-              stroke="#B7C9C2"
-              stroke-width="1.5"
-              stroke-dasharray="6 6"
-              stroke-linecap="round"
-            />
-            <path d="M 46 176 L 334 176" stroke="#DCE5DF" stroke-width="1" />
-            <circle cx="222" cy="62" r="5.5" fill="#FFFEFB" stroke="#134E4A" stroke-width="2.5" />
-            <circle cx="255" cy="96" r="10" fill="#E85D04" class="signal-dot" />
-            <circle cx="96" cy="136" r="4" fill="#134E4A" />
-          </svg>
-        </div>
-
-        <div class="brand-tagline">
-          <h1 class="tagline-title">准点，从容出发。</h1>
-          <p class="tagline-sub">校园班车在线预约与乘车凭证平台</p>
-        </div>
-      </section>
-
-      <!-- 右联：票根存根（登录 / 内联注册） -->
-      <section class="ticket-stub" aria-label="账号登录与注册">
-        <span class="ticket-notch notch-top" aria-hidden="true"></span>
-        <span class="ticket-notch notch-bottom" aria-hidden="true"></span>
-
-        <transition name="stub-swap" mode="out-in">
-          <!-- 登录表单 -->
-          <div v-if="!showRegister" key="login" class="stub-body">
-            <div class="stub-top">
-              <div class="role-tabs" role="tablist" aria-label="登录身份切换">
-                <button
-                  type="button"
-                  role="tab"
-                  :aria-selected="form.role === 'PASSENGER'"
-                  class="role-tab"
-                  :class="{ active: form.role === 'PASSENGER' }"
-                  @click="switchRole('PASSENGER')"
-                >
-                  乘客
-                </button>
-                <button
-                  type="button"
-                  role="tab"
-                  :aria-selected="form.role === 'ADMIN'"
-                  class="role-tab"
-                  :class="{ active: form.role === 'ADMIN' }"
-                  @click="switchRole('ADMIN')"
-                >
-                  管理员
-                </button>
-              </div>
-
-              <div class="stub-head">
-                <h2 class="stub-title">{{ form.role === 'ADMIN' ? '管理登录' : '登录' }}</h2>
-                <p class="stub-desc">
-                  {{ form.role === 'ADMIN' ? '请输入管理员凭证' : '使用学号、工号或 QQ 邮箱继续' }}
-                </p>
-              </div>
-
-              <el-form
-                ref="formRef"
-                :model="form"
-                :rules="rules"
-                label-position="top"
-                class="stub-form"
-                @submit.prevent="handleLogin"
-              >
-                <el-form-item :label="form.role === 'ADMIN' ? '管理员账号' : '学号 / 工号 / QQ 邮箱'" prop="account">
-                  <el-input
-                    v-model="form.account"
-                    :placeholder="form.role === 'ADMIN' ? '请输入账号' : '请输入学号、工号或 QQ 邮箱'"
-                    size="large"
-                    clearable
-                    autocomplete="username"
+          <h1>准点，从容出发。</h1>
+          <p>校园班车预约与乘车服务</p>
+          <img class="scene" src="@/assets/campus-bus.svg" alt="" />
+        </section>
+        <section class="signin" aria-label="登录与注册">
+          <transition name="stub-swap" mode="out-in">
+            <!-- 登录表单 -->
+            <div v-if="!showRegister" key="login" class="stub-body">
+              <div class="stub-top">
+                <h2>欢迎回来</h2>
+                <div class="role-tabs" role="tablist" aria-label="登录身份切换">
+                  <button
+                    type="button"
+                    role="tab"
+                    :aria-selected="form.role === 'PASSENGER'"
+                    class="role-tab"
+                    :class="{ active: form.role === 'PASSENGER' }"
+                    @click="switchRole('PASSENGER')"
                   >
-                    <template #prefix>
-                      <el-icon><User /></el-icon>
-                    </template>
-                  </el-input>
-                </el-form-item>
-
-                <el-form-item label="密码" prop="password">
-                  <el-input
-                    v-model="form.password"
-                    type="password"
-                    placeholder="请输入密码"
-                    size="large"
-                    show-password
-                    autocomplete="current-password"
-                    @keyup.enter="handleLogin"
+                    乘客登录
+                  </button>
+                  <button
+                    type="button"
+                    role="tab"
+                    :aria-selected="form.role === 'ADMIN'"
+                    class="role-tab"
+                    :class="{ active: form.role === 'ADMIN' }"
+                    @click="switchRole('ADMIN')"
                   >
-                    <template #prefix>
-                      <el-icon><Lock /></el-icon>
-                    </template>
-                  </el-input>
-                </el-form-item>
-
-                <el-button
-                  type="primary"
-                  size="large"
-                  class="stub-submit"
-                  :loading="submitting"
-                  @click="handleLogin"
-                >
-                  <span>登录</span>
-                  <el-icon v-if="!submitting" class="submit-arrow"><ArrowRight /></el-icon>
-                </el-button>
-              </el-form>
-            </div>
-
-            <div class="stub-footer">
-              <template v-if="form.role === 'PASSENGER'">
-                <span>没有账号？</span>
-                <button type="button" class="stub-link" @click="openRegister">
-                  注册账号
-                </button>
-              </template>
-              <span v-else class="admin-note">账号由学校统一分配</span>
-            </div>
-          </div>
-
-          <!-- 内联注册表单 -->
-          <div v-else key="register" class="stub-body">
-            <div class="stub-top">
-              <div class="reg-head">
-                <div>
-                  <h2 class="stub-title">注册账号</h2>
-                  <p class="stub-desc">完成 QQ 邮箱验证后即可登录使用</p>
-                </div>
-                <button type="button" class="back-link" @click="closeRegister">
-                  ← 返回登录
-                </button>
-              </div>
-
-              <el-form
-                ref="regFormRef"
-                :model="regForm"
-                :rules="regRules"
-                label-position="top"
-                class="stub-form reg-form"
-                @submit.prevent="handleRegister"
-              >
-                <div class="reg-grid">
-                  <el-form-item label="学号 / 工号" prop="studentNo">
-                    <el-input v-model="regForm.studentNo" placeholder="4-20 位字母或数字" clearable autocomplete="off" />
-                  </el-form-item>
-                  <el-form-item label="真实姓名" prop="name">
-                    <el-input v-model="regForm.name" placeholder="请输入姓名" clearable autocomplete="off" />
-                  </el-form-item>
+                    管理员登录
+                  </button>
                 </div>
 
-                <el-form-item label="QQ 邮箱" prop="email">
-                  <el-input
-                    v-model="regForm.email"
-                    placeholder="例如 123456789@qq.com"
-                    maxlength="64"
-                    clearable
-                    autocomplete="email"
-                  >
-                    <template #prefix>
-                      <el-icon><Message /></el-icon>
-                    </template>
-                  </el-input>
-                </el-form-item>
-
-                <el-form-item label="邮箱验证码" prop="emailCode">
-                  <div class="code-row">
+                <el-form
+                  ref="formRef"
+                  :model="form"
+                  :rules="rules"
+                  label-position="top"
+                  class="stub-form"
+                  @submit.prevent="handleLogin"
+                >
+                  <el-form-item :label="form.role === 'ADMIN' ? '管理员账号' : '账号'" prop="account">
                     <el-input
-                      v-model="regForm.emailCode"
-                      placeholder="6 位数字验证码"
-                      maxlength="6"
+                      v-model="form.account"
+                      :placeholder="form.role === 'ADMIN' ? '请输入账号' : '学号 / 工号 / QQ 邮箱'"
+                      size="large"
                       clearable
-                      autocomplete="off"
-                    />
-                    <el-button
-                      type="default"
-                      class="code-btn"
-                      :loading="sendingCode"
-                      :disabled="codeCooldown > 0"
-                      @click="handleSendCode"
+                      autocomplete="username"
                     >
-                      {{ codeCooldown > 0 ? `${codeCooldown}s 后重发` : '获取验证码' }}
-                    </el-button>
-                  </div>
-                </el-form-item>
-
-                <div class="reg-grid">
-                  <el-form-item label="手机号" prop="phone">
-                    <el-input v-model="regForm.phone" placeholder="11 位手机号" clearable />
+                      <template #prefix>
+                        <el-icon><User /></el-icon>
+                      </template>
+                    </el-input>
                   </el-form-item>
-                  <el-form-item label="身份类型" prop="identityType">
-                    <div class="seg-control" role="radiogroup" aria-label="身份类型">
-                      <button
-                        type="button"
-                        class="seg-btn"
-                        :class="{ active: regForm.identityType === 'STUDENT' }"
-                        :aria-pressed="regForm.identityType === 'STUDENT'"
-                        @click="regForm.identityType = 'STUDENT'"
-                      >
-                        学生
-                      </button>
-                      <button
-                        type="button"
-                        class="seg-btn"
-                        :class="{ active: regForm.identityType === 'STAFF' }"
-                        :aria-pressed="regForm.identityType === 'STAFF'"
-                        @click="regForm.identityType = 'STAFF'"
-                      >
-                        教职工
-                      </button>
-                    </div>
-                  </el-form-item>
-                </div>
 
-                <el-form-item label="性别" prop="gender" class="compact-item">
-                  <div class="seg-control three-col" role="radiogroup" aria-label="性别">
-                    <button
-                      v-for="opt in genderOptions"
-                      :key="opt.value"
-                      type="button"
-                      class="seg-btn"
-                      :class="{ active: regForm.gender === opt.value }"
-                      :aria-pressed="regForm.gender === opt.value"
-                      @click="regForm.gender = opt.value"
-                    >
-                      {{ opt.label }}
-                    </button>
-                  </div>
-                </el-form-item>
-
-                <div class="reg-grid">
                   <el-form-item label="密码" prop="password">
                     <el-input
-                      v-model="regForm.password"
+                      v-model="form.password"
                       type="password"
+                      placeholder="请输入密码"
+                      size="large"
                       show-password
-                      placeholder="6-64 位密码"
-                      autocomplete="new-password"
-                    />
+                      autocomplete="current-password"
+                    >
+                      <template #prefix>
+                        <el-icon><Lock /></el-icon>
+                      </template>
+                    </el-input>
                   </el-form-item>
-                  <el-form-item label="确认密码" prop="confirmPassword">
-                    <el-input
-                      v-model="regForm.confirmPassword"
-                      type="password"
-                      show-password
-                      placeholder="再次输入密码"
-                      autocomplete="new-password"
-                      @keyup.enter="handleRegister"
-                    />
-                  </el-form-item>
+
+                  <el-button
+                    type="primary"
+                    size="large"
+                    class="stub-submit"
+                    :loading="submitting"
+                    native-type="submit"
+                  >
+                    <span>登录</span>
+                    <el-icon v-if="!submitting" class="submit-arrow"><ArrowRight /></el-icon>
+                  </el-button>
+                </el-form>
+              </div>
+
+              <div class="stub-footer">
+                <template v-if="form.role === 'PASSENGER'">
+                  <span>没有账号？</span>
+                  <button type="button" class="stub-link" @click="openRegister">
+                    注册账号
+                  </button>
+                </template>
+                <span v-else class="admin-note">账号由学校统一分配</span>
+              </div>
+            </div>
+
+            <!-- 内联注册表单 -->
+            <div v-else key="register" class="stub-body">
+              <div class="stub-top">
+                <div class="reg-head">
+                  <div>
+                    <h2 class="stub-title">注册账号</h2>
+                    <p class="stub-desc">完成 QQ 邮箱验证后即可登录使用</p>
+                  </div>
+                  <button type="button" class="back-link" @click="closeRegister">
+                    ← 返回登录
+                  </button>
                 </div>
 
-                <el-button
-                  type="primary"
-                  size="large"
-                  class="stub-submit reg-submit"
-                  :loading="regSubmitting"
-                  @click="handleRegister"
+                <el-form
+                  ref="regFormRef"
+                  :model="regForm"
+                  :rules="regRules"
+                  label-position="top"
+                  class="stub-form reg-form"
+                  @submit.prevent="handleRegister"
                 >
-                  <span>确认注册</span>
-                  <el-icon v-if="!regSubmitting" class="submit-arrow"><ArrowRight /></el-icon>
-                </el-button>
-              </el-form>
+                  <div class="role-tabs">
+                    <button type="button" class="role-tab" :class="{ active: !accountStep }" @click="accountStep = false">01　基本信息</button>
+                    <button type="button" class="role-tab" :class="{ active: accountStep }" @click="nextStep">02　账号设置</button>
+                  </div>
+                  <div v-show="!accountStep">
+                    <div class="reg-grid">
+                      <el-form-item label="学号 / 工号" prop="studentNo">
+                        <el-input v-model="regForm.studentNo" placeholder="4-20 位字母或数字" clearable autocomplete="off" />
+                      </el-form-item>
+                      <el-form-item label="真实姓名" prop="name">
+                        <el-input v-model="regForm.name" placeholder="请输入姓名" clearable autocomplete="off" />
+                      </el-form-item>
+                    </div>
+
+                    <div class="reg-grid">
+                      <el-form-item label="手机号" prop="phone">
+                        <el-input v-model="regForm.phone" placeholder="11 位手机号" clearable />
+                      </el-form-item>
+                      <el-form-item label="身份类型" prop="identityType">
+                        <div class="seg-control" role="radiogroup" aria-label="身份类型">
+                          <button
+                            type="button"
+                            class="seg-btn"
+                            :class="{ active: regForm.identityType === 'STUDENT' }"
+                            :aria-pressed="regForm.identityType === 'STUDENT'"
+                            @click="regForm.identityType = 'STUDENT'"
+                          >
+                            学生
+                          </button>
+                          <button
+                            type="button"
+                            class="seg-btn"
+                            :class="{ active: regForm.identityType === 'STAFF' }"
+                            :aria-pressed="regForm.identityType === 'STAFF'"
+                            @click="regForm.identityType = 'STAFF'"
+                          >
+                            教职工
+                          </button>
+                        </div>
+                      </el-form-item>
+                    </div>
+
+                    <el-form-item label="性别" prop="gender" class="compact-item">
+                      <div class="seg-control three-col" role="radiogroup" aria-label="性别">
+                        <button
+                          v-for="opt in genderOptions"
+                          :key="opt.value"
+                          type="button"
+                          class="seg-btn"
+                          :class="{ active: regForm.gender === opt.value }"
+                          :aria-pressed="regForm.gender === opt.value"
+                          @click="regForm.gender = opt.value"
+                        >
+                          {{ opt.label }}
+                        </button>
+                      </div>
+                    </el-form-item>
+                  </div>
+                  <div v-show="accountStep">
+                    <el-form-item label="QQ 邮箱" prop="email">
+                      <el-input
+                        v-model="regForm.email"
+                        placeholder="例如 123456789@qq.com"
+                        maxlength="64"
+                        clearable
+                        autocomplete="email"
+                      >
+                        <template #prefix>
+                          <el-icon><Message /></el-icon>
+                        </template>
+                      </el-input>
+                    </el-form-item>
+
+                    <el-form-item label="邮箱验证码" prop="emailCode">
+                      <div class="code-row">
+                        <el-input
+                          v-model="regForm.emailCode"
+                          placeholder="6 位数字验证码"
+                          maxlength="6"
+                          clearable
+                          autocomplete="off"
+                        />
+                        <el-button
+                          type="default"
+                          class="code-btn"
+                          :loading="sendingCode"
+                          :disabled="codeCooldown > 0"
+                          @click="handleSendCode"
+                        >
+                          {{ codeCooldown > 0 ? `${codeCooldown}s 后重发` : '获取验证码' }}
+                        </el-button>
+                      </div>
+                    </el-form-item>
+
+                    <div class="reg-grid">
+                      <el-form-item label="密码" prop="password">
+                        <el-input
+                          v-model="regForm.password"
+                          type="password"
+                          show-password
+                          placeholder="6-64 位密码"
+                          autocomplete="new-password"
+                        />
+                      </el-form-item>
+                      <el-form-item label="确认密码" prop="confirmPassword">
+                        <el-input
+                          v-model="regForm.confirmPassword"
+                          type="password"
+                          show-password
+                          placeholder="再次输入密码"
+                          autocomplete="new-password"
+                        />
+                      </el-form-item>
+                    </div>
+                  </div>
+                  <el-button
+                    type="primary"
+                    size="large"
+                    class="stub-submit reg-submit"
+                    :loading="regSubmitting"
+                    native-type="submit"
+                  >
+                    <span>{{ accountStep ? '确认注册' : '下一步' }}</span>
+                    <el-icon v-if="!regSubmitting" class="submit-arrow"><ArrowRight /></el-icon>
+                  </el-button>
+                </el-form>
+              </div>
             </div>
-          </div>
-        </transition>
-      </section>
-    </main>
-  </div>
+          </transition>
+        </section>
+      </div>
+    </div>
+  </main>
 </template>
 
 <script setup>
@@ -421,7 +378,7 @@ function switchRole(role) {
 }
 
 async function handleLogin() {
-  if (!formRef.value) return
+  if (!formRef.value || submitting.value) return
   const valid = await formRef.value.validate().catch(() => false)
   if (!valid) return
   submitting.value = true
@@ -475,7 +432,15 @@ async function handleSendCode() {
   }
 }
 
+const accountStep = ref(false)
+
+async function nextStep() {
+  const fields = ['studentNo', 'name', 'phone', 'identityType', 'gender']
+  accountStep.value = await regFormRef.value.validateField(fields).catch(() => false)
+}
+
 function openRegister() {
+  accountStep.value = false
   Object.assign(regForm, {
     studentNo: '',
     name: '',
@@ -497,7 +462,8 @@ function closeRegister() {
 }
 
 async function handleRegister() {
-  if (!regFormRef.value) return
+  if (!regFormRef.value || regSubmitting.value) return
+  if (!accountStep.value) return nextStep()
   const valid = await regFormRef.value.validate().catch(() => false)
   if (!valid) return
   regSubmitting.value = true
@@ -526,155 +492,45 @@ async function handleRegister() {
 </script>
 
 <style scoped>
-.login-page {
+.boarding-hall {
+  --split: 54%;
   min-height: 100vh;
-  width: 100%;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: 32px 24px;
-  background-color: #F2F1EC;
-  background-image:
-    linear-gradient(to right, rgba(19, 78, 74, 0.038) 1px, transparent 1px),
-    linear-gradient(to bottom, rgba(19, 78, 74, 0.038) 1px, transparent 1px);
-  background-size: 40px 40px;
-}
-
-.ticket-slab {
-  width: 100%;
-  max-width: 920px;
+  padding: 48px 0;
   display: grid;
-  grid-template-columns: 56% 44%;
-  background-color: #FFFEFB;
-  border: 1px solid #CFD8D2;
-  border-radius: 20px;
-  box-shadow:
-    0 22px 50px rgba(17, 34, 31, 0.08),
-    0 2px 6px rgba(17, 34, 31, 0.03);
+  place-items: center;
+  background: url('@/assets/transit-lines.svg') center/cover, linear-gradient(#668cb309 1px, transparent 1px) 0 0/44px 44px,
+    linear-gradient(90deg, #668cb309 1px, transparent 1px) 0 0/44px 44px, radial-gradient(ellipse at 45% 42%, white, #eaf1f9);
 }
-
-/* 左联：极简几何轨线 + 充足留白 */
-.ticket-main {
-  min-height: 500px;
-  padding: 40px 42px 42px;
-  display: flex;
-  flex-direction: column;
-  justify-content: space-between;
-  min-width: 0;
+.ticket-wrap {
+  width: min(92%, 972px);
+  filter: drop-shadow(0 24px 35px #19376016) drop-shadow(0 0 1px #15335b35);
 }
-
-.brand-lockup {
-  display: flex;
-  align-items: center;
-  gap: 12px;
+.paper-ticket {
+  display: grid;
+  grid-template-columns: var(--split) 1fr;
+  min-height: 540px;
+  border-radius: 19px;
+  overflow: hidden;
+  background: white;
+  mask: radial-gradient(circle 13px at var(--split) 0, transparent 94%, black) top/100% 51% no-repeat,
+        radial-gradient(circle 13px at var(--split) 100%, transparent 94%, black) bottom/100% 51% no-repeat;
 }
-
-.brand-logo {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 38px;
-  height: 38px;
-  border-radius: 10px;
-  background-color: var(--brand-pine);
-  flex-shrink: 0;
-}
-
-.brand-copy {
-  display: flex;
-  flex-direction: column;
-  line-height: 1.2;
-}
-
-.brand-name {
-  font-size: 15px;
-  font-weight: 700;
-  color: var(--text-primary);
-  letter-spacing: 0.04em;
-}
-
-.brand-sub {
-  margin-top: 2px;
-  font-size: 11px;
-  color: #8A9A96;
-  letter-spacing: 0.12em;
-}
-
-.art-wrap {
-  margin: 18px 0;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-}
-
-.transit-art {
-  width: 100%;
-  max-width: 360px;
-  height: auto;
-  display: block;
-}
-
-.signal-dot {
-  animation: dot-float 4.2s ease-in-out infinite;
-}
-
-.tagline-title {
-  margin: 0;
-  font-size: clamp(26px, 3vw, 31px);
-  font-weight: 700;
-  line-height: 1.3;
-  letter-spacing: -0.02em;
-  color: var(--text-primary);
-}
-
-.tagline-sub {
-  margin: 8px 0 0;
-  font-size: 13px;
-  color: #7A8B87;
-  letter-spacing: 0.03em;
-}
-
-/* 右联：存根 + 撕票孔 */
-.ticket-stub {
+.poster {
   position: relative;
-  min-height: 500px;
-  padding: 40px 36px 32px;
-  border-left: 2px dashed #CBD5CE;
-  border-radius: 0 20px 20px 0;
-  background-color: #FCFCFA;
-  display: flex;
-  flex-direction: column;
+  padding: 39px clamp(27px, 4vw, 46px) 0;
+  color: #113879;
+  background: linear-gradient(160deg,#f6faff 18%,#deedff 57%,#a8ccff);
 }
-
-.ticket-notch {
-  position: absolute;
-  left: -1px;
-  transform: translateX(-50%);
-  width: 24px;
-  height: 24px;
-  border-radius: 50%;
-  background-color: #F2F1EC;
-  border: 1px solid #CFD8D2;
-  z-index: 4;
-  pointer-events: none;
-}
-
-.notch-top {
-  top: -13px;
-  clip-path: inset(12px 0 0 0);
-}
-
-.notch-bottom {
-  bottom: -13px;
-  clip-path: inset(0 0 12px 0);
-}
-
-.stub-body {
-  flex: 1;
-  display: flex;
-  flex-direction: column;
-  justify-content: space-between;
-}
+.printer { display: flex; gap: 10px; align-items: center; font-size: 20px; }
+.printer span { margin-left: 5px; padding-left: 15px; border-left: 1px solid #a8c0df; font-size: 14px; color: #435f88; letter-spacing: 1.4px; }
+.poster h1 { font: 900 clamp(30px, 4vw, 46px)/1.3 'Songti SC', 'STSong', 'SimSun', serif; margin: 44px 0 12px; letter-spacing: .03em; }
+.poster p { margin: 0; letter-spacing: .11em; color: #42608c; position: relative; z-index: 1; }
+.scene { position: absolute; bottom: 0; left: 0; width: 100%; max-height: 69%; }
+.signin { display: flex; align-items: center; position: relative; padding: 42px clamp(32px,4.4vw,52px); min-width: 0; }
+.signin::before { content: ''; position: absolute; inset: 20px auto 20px -1px; width: 1.5px; background: repeating-linear-gradient(#b7c8de 0 5px,transparent 5px 11px); }
+.signin h2 { margin: 0 0 20px; font-size: 28px; }
+.reg-head .stub-title { margin: 0; font-size: 22px; }
+.stub-body { min-width: 0; flex: 1; }
 
 .stub-top {
   display: flex;
@@ -685,7 +541,7 @@ async function handleRegister() {
   display: flex;
   align-items: center;
   gap: 26px;
-  border-bottom: 1px solid #E3E8E5;
+  border-bottom: 1px solid #e3e8f2;
   margin-bottom: 26px;
 }
 
@@ -697,7 +553,7 @@ async function handleRegister() {
   font-family: var(--font-sans);
   font-size: 14px;
   font-weight: 600;
-  color: #8A9A96;
+  color: #67758c;
   cursor: pointer;
   transition: color 0.18s ease;
 }
@@ -707,7 +563,7 @@ async function handleRegister() {
 }
 
 .role-tab.active {
-  color: var(--brand-pine);
+  color: var(--brand-blue);
 }
 
 .role-tab.active::after {
@@ -718,33 +574,21 @@ async function handleRegister() {
   bottom: -1px;
   height: 2px;
   border-radius: 999px;
-  background-color: var(--accent-amber);
+  background-color: var(--brand-primary);
 }
 
 .role-tab:focus-visible,
 .stub-link:focus-visible,
 .back-link:focus-visible,
 .seg-btn:focus-visible {
-  outline: 2px solid var(--accent-amber);
+  outline: 2px solid var(--brand-primary);
   outline-offset: 2px;
-}
-
-.stub-head {
-  margin-bottom: 22px;
-}
-
-.stub-title {
-  margin: 0;
-  font-size: 24px;
-  font-weight: 700;
-  color: var(--text-primary);
-  letter-spacing: -0.02em;
 }
 
 .stub-desc {
   margin: 6px 0 0;
   font-size: 13px;
-  color: #7A8B87;
+  color: #657591;
 }
 
 .stub-form :deep(.el-form-item) {
@@ -769,18 +613,18 @@ async function handleRegister() {
 
 .stub-form :deep(.el-input__wrapper) {
   border-radius: 10px;
-  background-color: #F6F7F4;
-  box-shadow: 0 0 0 1px #CBD5CE inset;
+  background-color: #f9fbff;
+  box-shadow: 0 0 0 1px #d5dfef inset;
   padding: 2px 12px;
 }
 
 .stub-form :deep(.el-input__wrapper:hover) {
-  box-shadow: 0 0 0 1px #9FB2A9 inset;
+  box-shadow: 0 0 0 1px #92abe2 inset;
 }
 
 .stub-form :deep(.el-input__wrapper.is-focus) {
   background-color: #FFFFFF;
-  box-shadow: 0 0 0 1px var(--brand-pine) inset, 0 0 0 3px rgba(19, 78, 74, 0.11);
+  box-shadow: 0 0 0 1px var(--brand-blue) inset, 0 0 0 3px rgba(33, 94, 245, 0.11);
 }
 
 .stub-submit {
@@ -804,13 +648,11 @@ async function handleRegister() {
 
 .stub-footer {
   margin-top: 24px;
-  padding-top: 18px;
-  border-top: 1px dashed #DCE3DE;
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  font-size: 12.5px;
-  color: #7A8B87;
+  justify-content: center;
+  font-size: 13px;
+  color: #657591;
 }
 
 .stub-link {
@@ -820,7 +662,7 @@ async function handleRegister() {
   font-family: var(--font-sans);
   font-size: 12.5px;
   font-weight: 700;
-  color: var(--accent-amber-text);
+  color: var(--brand-primary);
   cursor: pointer;
 }
 
@@ -830,7 +672,7 @@ async function handleRegister() {
 
 .admin-note {
   font-size: 12.5px;
-  color: #7A8B87;
+  color: #657591;
 }
 
 /* 内联注册表单 */
@@ -849,7 +691,7 @@ async function handleRegister() {
   font-family: var(--font-sans);
   font-size: 12.5px;
   font-weight: 600;
-  color: var(--brand-pine);
+  color: var(--brand-blue);
   cursor: pointer;
   white-space: nowrap;
 }
@@ -880,21 +722,21 @@ async function handleRegister() {
   font-size: 12.5px;
   font-weight: 600;
   white-space: nowrap;
-  border: 1px solid #CBD5CE;
+  border: 1px solid #d5dfef;
   background-color: #FFFFFF;
-  color: var(--brand-pine);
+  color: var(--brand-blue);
 }
 
 .code-btn:hover:not(:disabled) {
-  border-color: var(--brand-pine);
-  background-color: var(--brand-pine-soft);
-  color: var(--brand-pine);
+  border-color: var(--brand-blue);
+  background-color: var(--brand-blue-soft);
+  color: var(--brand-blue);
 }
 
 .code-btn:disabled {
-  background-color: #F2F4F0;
-  border-color: #DCE3DE;
-  color: #8A9A96;
+  background-color: #f2f5fb;
+  border-color: #e3e8f1;
+  color: #67758c;
 }
 
 .reg-grid {
@@ -916,8 +758,8 @@ async function handleRegister() {
   gap: 3px;
   padding: 3px;
   border-radius: 10px;
-  background-color: #F2F4F0;
-  border: 1px solid #CBD5CE;
+  background-color: #f2f5fb;
+  border: 1px solid #d5dfef;
 }
 
 .seg-control.three-col {
@@ -938,24 +780,14 @@ async function handleRegister() {
 
 .seg-btn.active {
   background-color: #FFFFFF;
-  color: var(--brand-pine);
+  color: var(--brand-blue);
   font-weight: 700;
-  box-shadow: 0 1px 3px rgba(17, 34, 31, 0.1);
+  box-shadow: 0 1px 3px rgba(19, 32, 58, 0.1);
 }
 
 .reg-submit {
   height: 42px;
   margin-top: 4px;
-}
-
-/* 动效 */
-@keyframes dot-float {
-  0%, 100% {
-    transform: translateY(0);
-  }
-  50% {
-    transform: translateY(-4px);
-  }
 }
 
 .stub-swap-enter-active,
@@ -973,52 +805,4 @@ async function handleRegister() {
   transform: translateX(-8px);
 }
 
-/* 响应式 */
-@media (max-width: 820px) {
-  .login-page {
-    padding: 20px 16px 28px;
-  }
-
-  .ticket-slab {
-    grid-template-columns: 1fr;
-    max-width: 460px;
-  }
-
-  .ticket-main {
-    min-height: auto;
-    padding: 28px 26px 24px;
-    gap: 18px;
-  }
-
-  .art-wrap {
-    margin: 6px 0;
-  }
-
-  .transit-art {
-    max-width: 260px;
-  }
-
-  .tagline-title {
-    font-size: 24px;
-  }
-
-  .ticket-stub {
-    min-height: auto;
-    padding: 26px 26px 24px;
-    border-left: none;
-    border-top: 2px dashed #CBD5CE;
-    border-radius: 0 0 20px 20px;
-  }
-
-  .ticket-notch {
-    display: none;
-  }
-}
-
-@media (max-width: 440px) {
-  .reg-grid {
-    grid-template-columns: 1fr;
-    gap: 0;
-  }
-}
 </style>

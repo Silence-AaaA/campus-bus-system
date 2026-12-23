@@ -60,9 +60,10 @@ export const HIST_LANDMARKS = [
 /**
  * 在 Leaflet 地图上挂载纯矢量校园地标文字层（z >= 15 显示，缩放更小自动隐藏避免杂乱）
  */
-export function attachCampusLandmarks(map) {
+export function attachCampusLandmarks(map, compact = false) {
   const layer = L.layerGroup()
   for (const item of HIST_LANDMARKS) {
+    if (compact && !['campus', 'gate', 'poi'].includes(item.kind)) continue
     const icon = L.divIcon({
       className: 'campus-landmark-wrap',
       html: `<span class="campus-landmark ${item.kind}">${item.name}</span>`,

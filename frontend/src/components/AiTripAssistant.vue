@@ -1,793 +1,279 @@
 <template>
-  <section class="ai-assistant flat-card" aria-label="一句话智能找车">
-    <!-- 紧凑输入条：常态只占一行，不挤压地图视野 -->
-    <div class="ai-bar">
-      <div class="ai-brand">
-        <span class="ai-spark" aria-hidden="true">
-          <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.1">
-            <path d="M12 3l2.2 5.8L20 11l-5.8 2.2L12 19l-2.2-5.8L4 11l5.8-2.2L12 3z" stroke-linejoin="round" />
-          </svg>
-        </span>
-        <span class="ai-brand-name">智能找车</span>
-        <span
-          v-if="lastResult"
-          class="ai-mode-pill"
-          :class="lastResult.mode === 'LLM' ? 'is-llm' : 'is-rule'"
-          :title="lastResult.mode === 'LLM' ? '已由大模型语义接口解析，行程与座位由数据库实时计算' : '当前未接入大模型 Key，使用本地确定性规则引擎解析'"
-        >
-          {{ lastResult.mode === 'LLM' ? 'AI 语义' : '规则解析' }}
-        </span>
-      </div>
-
-      <el-input
-        v-model="inputText"
-        clearable
-        placeholder="直接说需求，例如：明早 8 点半在信息工程学院有课，从西南门走，靠窗前排"
-        class="ai-input"
-        maxlength="300"
-        @keydown.enter.prevent="submitQuery()"
-      />
-
-      <div class="ai-bar-actions">
-        <el-button
-          type="primary"
-          :loading="loading"
-          :disabled="!inputText.trim()"
-          @click="submitQuery()"
-        >
-          帮我找车
-        </el-button>
-        <el-button
-          v-if="hasConversation"
-          plain
-          @click="panelExpanded = !panelExpanded"
-        >
-          {{ panelExpanded ? '收起' : '展开结果' }}
-        </el-button>
-      </div>
-    </div>
-
-    <!-- 未提问时提供 3 条校内真实高频示例气泡 -->
-    <div v-if="!hasConversation" class="ai-sample-row">
-      <span class="sample-label">试试这样说：</span>
-      <button
-        v-for="sample in samplePrompts"
-        :key="sample"
-        type="button"
-        class="sample-chip"
-        @click="submitQuery(sample)"
-      >
-        {{ sample }}
-      </button>
-    </div>
-
-    <!-- 展开结果区：解析标签 + 助手自然回复 + 可操作推荐卡片 + 快捷追问 -->
-    <transition name="ai-fold">
-      <div v-if="hasConversation && panelExpanded" class="ai-panel">
-        <div class="ai-panel-head">
-          <div class="ai-head-left">
-            <span class="ai-turn-tag">已问：{{ lastUserMessage }}</span>
-            <template v-if="lastResult?.intent?.summaryTags?.length">
-              <span class="ai-sep">·</span>
-              <span
-                v-for="tag in lastResult.intent.summaryTags"
-                :key="tag"
-                class="intent-chip"
-              >
-                {{ tag }}
-              </span>
+  <div>
+    <div class="assistant" :class="{ single: !leg }">
+      <section class="thread surface">
+        <header class="surface-head">
+          <h2><span class="spark"><SparkIcon /></span>校途出行助手</h2>
+          <el-button link :icon="Plus" :disabled="loading" @click="reset">新对话</el-button>
+        </header>
+        <div v-if="!turn && !loading" class="greeting">
+          <h1>今天想去哪儿？</h1>
+          告诉我出发站、目的地和到达时间，我来帮你挑班次。
+        </div>
+        <div v-else class="talk" aria-live="polite">
+          <details v-if="past.length" :key="turns.length + pending">
+            <summary>查看前 {{ past.length }} 轮对话</summary>
+            <template v-for="(item, index) in past" :key="index">
+              <div class="question">{{ item.question }}</div>
+              <p>{{ item.reply }}</p>
             </template>
+          </details>
+          <div class="question">{{ pending || turn.question }}</div>
+          <div class="answer">
+            <SparkIcon />
+            <p v-if="loading">正在查找班次和余座…</p>
+            <p v-else><span v-for="(piece, index) in highlight(turn.reply)" :key="index" :class="{ emphasis: index % 2 }">{{ piece }}</span></p>
           </div>
-          <div class="ai-head-right">
-            <button type="button" class="ai-clear-btn" @click="clearConversation">
-              重新开始
-            </button>
-          </div>
-        </div>
-
-        <div v-if="lastResult?.fallbackNotice" class="ai-fallback-note">
-          {{ lastResult.fallbackNotice }}
-        </div>
-
-        <div v-if="loading" class="ai-loading-row">
-          正在核对实时线路、到站时刻与空余座位…
-        </div>
-
-        <template v-else-if="lastResult">
-          <!-- 确定性助手回复文案（纯文本插值防 XSS） -->
-          <div class="ai-reply-bubble" :class="replyStatusClass">
-            <p class="ai-reply-text">{{ lastResult.replyText }}</p>
-          </div>
-
-          <!-- 推荐行程卡片（最多 3 张，横向紧凑排列） -->
-          <div v-if="lastResult.options?.length" class="ai-options-grid">
-            <article
-              v-for="(opt, idx) in lastResult.options"
-              :key="opt.optionId"
-              class="ai-opt-card"
-              :class="{
-                active: activeOptionId === opt.optionId,
-                approx: opt.approximate
-              }"
-              @mouseenter="handlePreview(opt)"
-              @click="handlePreview(opt)"
-            >
-              <div class="opt-head">
-                <div class="opt-title-wrap">
-                  <span class="opt-rank mono-num">{{ idx === 0 ? '推荐' : `备选${idx}` }}</span>
-                  <strong class="opt-title">{{ opt.title }}</strong>
+          <template v-if="!loading && leg">
+            <div v-if="result.options.length > 1" class="choices">
+              <button v-for="(item, index) in result.options" :key="item.optionId" :aria-pressed="optionIndex === index"
+                @click="optionIndex = index; legIndex = 0">
+                {{ index ? `备选 ${index}` : '首选' }} · {{ stopTime(item.legs[0], item.legs[0].originOffsetMin) }}
+              </button>
+            </div>
+            <article>
+              <div v-if="transfer || optionIndex || option.walkNote" class="note">{{ option.walkNote || option.reason }}</div>
+              <template v-if="transfer">
+                <div class="note">全程约 {{ option.totalDurationMin }} 分钟 · 合计 {{ formatMoney(option.totalPrice) }} · 两程需分别订票</div>
+                <div class="choices legs">
+                  <button v-for="(part, index) in option.legs" :key="part.scheduleId" :aria-pressed="legIndex === index" @click="legIndex = index">
+                    第{{ index + 1 }}程 · {{ part.routeCode }}
+                  </button>
                 </div>
-                <span class="opt-price mono-num" :class="{ free: Number(opt.totalPrice) === 0 }">
-                  {{ Number(opt.totalPrice) === 0 ? '免费' : formatMoney(opt.totalPrice) }}
-                </span>
+              </template>
+              <div class="row">
+                <span class="route"><el-icon><Van /></el-icon> {{ leg.routeCode }}</span>
+                <small>{{ leg.departDate }}</small>
+                <b>{{ Number(leg.price) ? formatMoney(leg.price) : '免费' }}</b>
               </div>
-
-              <div v-if="opt.tags?.length" class="opt-tags">
-                <span
-                  v-for="t in opt.tags"
-                  :key="t"
-                  class="flat-badge no-dot opt-tag"
-                  :class="tagBadgeClass(t)"
-                >
-                  {{ t }}
-                </span>
-                <span class="opt-dur mono-num">全程约 {{ opt.totalDurationMin }} 分钟</span>
+              <div class="journey">
+                <div><strong>{{ stopTime(leg, leg.originOffsetMin) }}</strong>{{ leg.originStopName }}</div>
+                <div class="duration">{{ leg.rideDurationMin }} 分钟<i></i>直达</div>
+                <div><strong>{{ stopTime(leg, leg.destOffsetMin) }}</strong>{{ leg.destStopName }}</div>
               </div>
-
-              <p class="opt-reason">{{ opt.reason }}</p>
-
-              <div v-if="opt.walkNote" class="opt-walk-note">
-                步行提示：{{ opt.walkNote }}
-              </div>
-
-              <!-- 每一程明细与操作按钮（直达 1 程，换乘 2 程） -->
-              <div class="opt-legs">
-                <div
-                  v-for="(leg, legIdx) in opt.legs"
-                  :key="`${opt.optionId}-${leg.scheduleId}-${legIdx}`"
-                  class="leg-row"
-                >
-                  <div class="leg-main">
-                    <div class="leg-route-line">
-                      <span v-if="opt.legs.length > 1" class="leg-step mono-num">第{{ legIdx + 1 }}程</span>
-                      <span
-                        class="route-code-pill"
-                        :style="{ backgroundColor: routeColorOf(leg.routeId) }"
-                      >
-                        {{ leg.routeCode }}
-                      </span>
-                      <span class="leg-time mono-num">
-                        {{ shortDate(leg.departDate) }} {{ shortHm(leg.boardDateTime) }}
-                        →
-                        <template v-if="leg.crossNight">次日 </template>{{ shortHm(leg.arriveDateTime) }}
-                      </span>
-                    </div>
-                    <div class="leg-meta mono-num">
-                      <span>{{ leg.originStopName }} → {{ leg.destStopName }}</span>
-                      <span>· {{ leg.busPlate }}</span>
-                      <span :class="{ 'low-seat': leg.remainingSeats <= 5 }">
-                        · 余 {{ leg.remainingSeats }}/{{ leg.totalSeats }}
-                      </span>
-                    </div>
-                    <div v-if="leg.seatReason" class="leg-seat-tip">
-                      {{ leg.seatReason }}
-                      <template v-if="leg.backupSeats?.length">
-                        （备选：{{ leg.backupSeats.map((s) => s.seatNo).join(' / ') }}）
-                      </template>
-                    </div>
-                    <div v-if="leg.originBoardingTip" class="leg-board-tip">
-                      上车点：{{ leg.originBoardingTip }}
-                    </div>
-                  </div>
-
-                  <div class="leg-actions">
-                    <el-button
-                      v-if="leg.canBook && leg.recommendedSeat"
-                      type="primary"
-                      size="small"
-                      @click.stop="emit('quick-book', { leg, seat: leg.recommendedSeat })"
-                    >
-                      {{ opt.legs.length > 1 ? `订第${legIdx + 1}程` : '一键订' }} {{ leg.recommendedSeat.seatNo }}
-                    </el-button>
-                    <el-button
-                      size="small"
-                      plain
-                      :disabled="!leg.canBook"
-                      @click.stop="emit('open-seat-dialog', { leg, preselectSeatId: leg.recommendedSeat?.id || null })"
-                    >
-                      自选座位
-                    </el-button>
-                  </div>
+              <div class="row bottom">
+                <div>
+                  <el-tooltip v-if="leg.recommendedSeat && leg.canBook" placement="top" :content="seatHint">
+                    <b>推荐 {{ leg.recommendedSeat.seatNo }} · {{ seatPosition(leg.recommendedSeat) }}</b>
+                  </el-tooltip>
+                  <small>余 {{ leg.remainingSeats }} 座　·　{{ leg.busPlate }}</small>
                 </div>
+                <el-button type="primary" size="large" :disabled="!leg.canBook && !leg.alreadyBooked" @click="booking.open(leg)">
+                  {{ bookingLabel(leg) }}
+                </el-button>
               </div>
             </article>
+          </template>
+        </div>
+        <div class="input-area">
+          <div v-if="!loading" class="choices">
+            <button v-for="text in suggestions" :key="text" @click="ask(text)">{{ text }}</button>
           </div>
-
-          <!-- 快捷追问按钮 -->
-          <div v-if="lastResult.quickReplies?.length" class="ai-quick-replies">
-            <span class="qr-label">继续调整：</span>
-            <button
-              v-for="qr in lastResult.quickReplies"
-              :key="qr"
-              type="button"
-              class="qr-chip"
-              @click="submitQuery(qr)"
-            >
-              {{ qr }}
-            </button>
-          </div>
-        </template>
-      </div>
-    </transition>
-  </section>
+          <form @submit.prevent="ask(input)">
+            <input v-model="input" aria-label="出行需求" maxlength="300" autocomplete="off" :placeholder="turn ? '继续追问，或告诉我新的出行需求…' : '从哪里出发？想几点到？'" />
+            <el-button type="primary" native-type="submit" :icon="Top" :loading="loading" aria-label="发送" />
+          </form>
+        </div>
+      </section>
+      <TripMap v-if="leg" :trip="leg" />
+    </div>
+    <footer>{{ result?.fallbackNotice || '班次、余票和座位以确认订票时为准' }}</footer>
+    <BookingDialog ref="booking" @booked="markBooked" @refresh="refreshLeg" />
+  </div>
 </template>
 
 <script setup>
 import { computed, ref } from 'vue'
-import { planAiTripApi } from '@/api/passenger'
-import { formatMoney } from '@/utils/format'
+import { Plus, Top, Van } from '@element-plus/icons-vue'
+import { getDailySchedules, getPassengerSeatsApi, planAiTripApi } from '@/api/passenger'
+import { bookingLabel, formatMoney, stopMinutes, stopTime } from '@/utils/format'
+import TripMap from './TripMap.vue'
+import BookingDialog from './BookingDialog.vue'
+import SparkIcon from './SparkIcon.vue'
 
-const props = defineProps({
-  routeColorMap: {
-    type: Object,
-    default: () => ({})
-  }
+const examples = ['明早 8:30 在弘德楼上课，从西南门走，想坐前排靠窗。', '明德苑到校医院有免费班车吗？', '明天从明德苑怎么去综合训练馆？']
+const input = ref('')
+const pending = ref('')
+const loading = computed(() => Boolean(pending.value))
+const turns = ref([])
+const turn = computed(() => turns.value.at(-1))
+const past = computed(() => loading.value ? turns.value : turns.value.slice(0, -1))
+const result = ref(null)
+const optionIndex = ref(0)
+const legIndex = ref(0)
+const option = computed(() => result.value?.options?.[optionIndex.value])
+const leg = computed(() => option.value?.legs[legIndex.value])
+const transfer = computed(() => option.value?.legs.length > 1)
+const seatHint = computed(() => {
+  const current = leg.value
+  const backups = current.backupSeats?.map(seat => seat.seatNo).join(' / ')
+  return [current.seatReason, backups && `备选：${backups}`].filter(Boolean).join(' · ')
+})
+const booking = ref(null)
+const suggestions = computed(() => {
+  const replies = result.value?.quickReplies || []
+  if (!leg.value) return replies.length ? replies : examples
+  const seat = leg.value.recommendedSeat
+  const change = seat && ['B', 'C'].includes(seat.seatCol) ? '换成靠窗' : '换成靠过道'
+  const later = turn.value?.question === '晚一班呢？' ? '早一班呢？' : '晚一班呢？'
+  return ['在哪儿上车？', change, ...(transfer.value ? [] : [later]), ...replies.filter(text => !/靠窗|过道/.test(text))]
 })
 
-const emit = defineEmits(['preview-option', 'clear-preview', 'quick-book', 'open-seat-dialog'])
-
-const samplePrompts = [
-  '明早 8 点半在信息工程学院有课，从西南门走，靠窗前排',
-  '想去校医院，有没有免费的？',
-  '明天从明德苑去综合训练馆怎么坐？'
-]
-
-const inputText = ref('')
-const loading = ref(false)
-const panelExpanded = ref(true)
-const lastUserMessage = ref('')
-const lastResult = ref(null)
-const activeOptionId = ref('')
-const history = ref([])
-
-const hasConversation = computed(() => Boolean(lastUserMessage.value || lastResult.value))
-
-const replyStatusClass = computed(() => {
-  const st = lastResult.value?.status
-  if (st === 'RECOMMENDED') return 'is-ok'
-  if (st === 'ALTERNATIVE') return 'is-alt'
-  if (st === 'NEED_CLARIFY') return 'is-clarify'
-  return 'is-empty'
-})
-
-function routeColorOf(routeId) {
-  return props.routeColorMap[routeId] || '#134E4A'
+function highlight(text) {
+  return text.split(/(\d{1,2}:\d\d|\d+\s*分钟|R\d{3,})/g)
 }
 
-function shortDate(dateStr) {
-  if (!dateStr) return ''
-  return String(dateStr).slice(5)
+function seatPosition(seat) {
+  const side = ['A', 'D'].includes(seat.seatCol) ? '靠窗' : '靠过道'
+  return (seat.seatRow <= 2 ? '前排' : `第 ${seat.seatRow} 排`) + side
 }
 
-function shortHm(dtStr) {
-  if (!dtStr) return ''
-  return String(dtStr).slice(11, 16)
+function reset() {
+  turns.value = []
+  result.value = null
+  input.value = ''
+  optionIndex.value = legIndex.value = 0
 }
 
-function tagBadgeClass(tag) {
-  if (tag === '免费' || tag === '全程免费' || tag === '直达') return 'success'
-  if (tag === '余票紧张' || tag === '等待较长' || tag === '邻近站步行') return 'amber'
-  if (tag === '1次换乘' || tag === '其他日期备选' || tag === '付费备选') return 'info'
-  return 'neutral'
-}
-
-function handlePreview(opt) {
-  activeOptionId.value = opt.optionId
-  emit('preview-option', opt)
-}
-
-function clearConversation() {
-  inputText.value = ''
-  lastUserMessage.value = ''
-  lastResult.value = null
-  activeOptionId.value = ''
-  history.value = []
-  panelExpanded.value = false
-  emit('clear-preview')
-}
-
-async function submitQuery(presetText) {
-  const text = (presetText ?? inputText.value).trim()
-  if (!text || loading.value) return
-
-  inputText.value = ''
-  lastUserMessage.value = text
-  panelExpanded.value = true
-  loading.value = true
-
-  try {
-    const res = await planAiTripApi({
-      message: text,
-      history: history.value.slice(-6)
-    })
-    lastResult.value = res
-    history.value.push({ role: 'user', content: text })
-    if (res?.replyText) {
-      history.value.push({ role: 'assistant', content: res.replyText.slice(0, 300) })
+function markBooked(id) {
+  for (const plan of result.value.options) {
+    for (const part of plan.legs) {
+      if (part.scheduleId !== id || part.alreadyBooked) continue
+      part.alreadyBooked = true
+      part.canBook = false
+      part.remainingSeats = Math.max(0, part.remainingSeats - 1)
     }
-    if (history.value.length > 8) {
-      history.value = history.value.slice(-8)
-    }
-
-    if (res?.options?.length) {
-      activeOptionId.value = res.options[0].optionId
-      emit('preview-option', res.options[0])
-    } else {
-      activeOptionId.value = ''
-      emit('clear-preview')
-    }
-  } catch {
-    // 全局 axios 拦截器已给出提示；保留用户输入方便重试
-    if (!inputText.value) inputText.value = text
-  } finally {
-    loading.value = false
   }
 }
 
-async function refreshLastQuery() {
-  if (!lastUserMessage.value || loading.value) return
-  loading.value = true
-  try {
-    const prevHistory = history.value.slice(0, -2).slice(-6)
-    const res = await planAiTripApi({
-      message: lastUserMessage.value,
-      history: prevHistory
-    })
-    lastResult.value = res
-    if (res?.options?.length) {
-      activeOptionId.value = res.options[0].optionId
-      emit('preview-option', res.options[0])
-    } else {
-      activeOptionId.value = ''
-      emit('clear-preview')
-    }
-  } catch {
-    // 静默忽略刷新失败
-  } finally {
-    loading.value = false
-  }
+async function refreshLeg() {
+  const current = leg.value
+  current.recommendedSeat = null
+  const rows = await getDailySchedules(current.departDate, current.routeId).catch(() => null)
+  if (!rows) return
+  const updated = rows.find(row => row.id === current.scheduleId)
+  Object.assign(current, updated || { canBook: false })
 }
 
-defineExpose({ refreshLastQuery })
+async function findSeat(current, aisle, preferredRow) {
+  const seats = await getPassengerSeatsApi(current.scheduleId)
+  const available = seats.filter(seat => seat.seatStatus === 'AVAILABLE')
+  current.remainingSeats = available.length
+  if (!available.length) current.canBook = false
+  if (!available.some(seat => seat.id === current.recommendedSeat?.id)) current.recommendedSeat = null
+  const side = aisle ? ['B', 'C'] : ['A', 'D']
+  const distance = seat => Math.abs(seat.seatRow - preferredRow)
+  const matches = available.filter(seat => side.includes(seat.seatCol)).sort((first, second) => distance(first) - distance(second))
+  current.backupSeats = matches.slice(1, 3)
+  if (matches.length) {
+    current.recommendedSeat = matches[0]
+    current.seatReason = seatPosition(matches[0])
+  }
+  return matches[0]
+}
+
+async function changeSeat(aisle) {
+  const current = leg.value
+  if (!current.canBook) return '这班车目前不能选座，请换一个班次。'
+  const next = await findSeat(current, aisle, current.recommendedSeat?.seatRow || 1)
+  if (!next) return `这班车没有${aisle ? '靠过道' : '靠窗'}的空座了，可以看看其他班次。`
+  return `发车时间不变，推荐 ${next.seatNo}（${seatPosition(next)}）。点「选座订票」可以查看座位图再确认。`
+}
+
+async function adjacentTrip(earlier) {
+  const current = leg.value
+  const rows = await getDailySchedules(current.departDate, current.routeId)
+  const available = rows.filter(row => row.canBook)
+  const next = earlier ? available.filter(row => row.departTime < current.departTime).at(-1)
+    : available.find(row => row.departTime > current.departTime)
+  if (!next) return `这条线路当天没有更${earlier ? '早' : '晚'}的可订班次了。`
+  const replacement = { ...current, ...next, scheduleId: next.id, recommendedSeat: null, backupSeats: [], seatReason: '' }
+  const previous = current.recommendedSeat
+  await findSeat(replacement, ['B', 'C'].includes(previous?.seatCol), previous?.seatRow || 1)
+  if (!replacement.canBook) return '这班车刚刚售罄，请重新查询。'
+  const arrival = stopTime(replacement, current.destOffsetMin)
+  const deadline = result.value.intent?.arriveBefore
+  let margin = ''
+  if (deadline && (!result.value.intent.departDate || result.value.intent.departDate === current.departDate)) {
+    const diff = stopMinutes(next, current.destOffsetMin) - stopMinutes({ departTime: deadline })
+    margin = diff ? `比 ${deadline.slice(0, 5)} ${diff > 0 ? '晚' : '早'} ${Math.abs(diff)} 分钟。` : '刚好赶上，没留步行时间。'
+  }
+  result.value.options = [{ optionId: 'adjacent', legs: [replacement] }]
+  optionIndex.value = legIndex.value = 0
+  return `${earlier ? '上一班' : '下一班'}可订的车 ${stopTime(replacement, current.originOffsetMin)} 上车，预计 ${arrival} 到${current.destStopName}。${margin}`
+}
+
+async function getReply(question) {
+  if (leg.value) {
+    if (/^在哪[儿里]?上车[？?]?$/.test(question)) {
+      const current = leg.value
+      return `在${current.originStopName}上车。${current.originBoardingTip || ''} 认准车牌 ${current.busPlate}，预计 ${stopTime(current, current.originOffsetMin)} 到站。`
+    }
+    if (/^换成靠(窗|过道)$/.test(question)) return changeSeat(question.includes('过道'))
+    if (!transfer.value && /^[早晚]一班(呢)?[？?]?$/.test(question)) return adjacentTrip(question.startsWith('早'))
+  }
+  const history = turns.value.slice(-4).flatMap(item => [
+    { role: 'user', content: item.question }, { role: 'assistant', content: item.reply.slice(0, 500) }
+  ])
+  const data = await planAiTripApi({ message: question, history })
+  result.value = data
+  optionIndex.value = legIndex.value = 0
+  return data.replyText.replaceAll('左侧地图', '行程地图')
+    .replace('点卡片可在行程地图高亮路线，确认没问题就能直接订。', '')
+    .replace('点卡片可在行程地图联动预览。', '切换后可查看对应路线。')
+}
+
+async function ask(value) {
+  const question = value.trim()
+  if (!question || loading.value) return
+  pending.value = question
+  input.value = ''
+  try {
+    const reply = await getReply(question)
+    turns.value.push({ question, reply })
+  } catch {
+    if (!input.value) input.value = question
+  } finally {
+    pending.value = ''
+  }
+}
 </script>
 
 <style scoped>
-.ai-assistant {
-  padding: 10px 12px;
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  border-color: var(--brand-pine-border);
-  background-color: var(--bg-surface);
-}
-
-.ai-bar {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-}
-
-.ai-brand {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  flex-shrink: 0;
-}
-
-.ai-spark {
-  width: 24px;
-  height: 24px;
-  border-radius: var(--radius-xs);
-  background-color: var(--brand-pine-soft);
-  border: 1px solid var(--brand-pine-border);
-  color: var(--brand-pine);
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-}
-
-.ai-brand-name {
-  font-size: 13.5px;
-  font-weight: 700;
-  color: var(--brand-pine);
-  letter-spacing: 0.01em;
-}
-
-.ai-mode-pill {
-  font-size: 10.5px;
-  font-weight: 600;
-  padding: 1px 6px;
-  border-radius: var(--radius-pill);
-  border: 1px solid transparent;
-}
-
-.ai-mode-pill.is-llm {
-  color: var(--color-success);
-  background-color: var(--color-success-bg);
-  border-color: var(--color-success-border);
-}
-
-.ai-mode-pill.is-rule {
-  color: var(--text-secondary);
-  background-color: var(--bg-subtle);
-  border-color: var(--border-color);
-}
-
-.ai-input {
-  flex: 1;
-  min-width: 180px;
-}
-
-.ai-bar-actions {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  flex-shrink: 0;
-}
-
-.ai-sample-row {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 6px;
-  font-size: 12px;
-}
-
-.sample-label {
-  color: var(--text-muted);
-}
-
-.sample-chip {
-  border: 1px solid var(--border-color);
-  background-color: var(--bg-subtle);
-  color: var(--text-secondary);
-  font-size: 11.5px;
-  padding: 3px 9px;
-  border-radius: var(--radius-pill);
-  cursor: pointer;
-  transition: border-color 0.16s ease, color 0.16s ease, background-color 0.16s ease;
-}
-
-.sample-chip:hover {
-  border-color: var(--brand-pine-border);
-  background-color: var(--brand-pine-soft);
-  color: var(--brand-pine);
-}
-
-.ai-panel {
-  border-top: 1px dashed var(--border-color);
-  padding-top: 9px;
-  display: flex;
-  flex-direction: column;
-  gap: 9px;
-}
-
-.ai-panel-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-  flex-wrap: wrap;
-}
-
-.ai-head-left {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 6px;
-  font-size: 12px;
-}
-
-.ai-turn-tag {
-  color: var(--text-secondary);
-  font-weight: 500;
-}
-
-.ai-sep {
-  color: var(--border-strong);
-}
-
-.intent-chip {
-  font-size: 11px;
-  font-weight: 600;
-  padding: 1px 7px;
-  border-radius: var(--radius-xs);
-  background-color: var(--brand-pine-soft);
-  color: var(--brand-pine);
-  border: 1px solid var(--brand-pine-border);
-}
-
-.ai-clear-btn {
-  border: none;
-  background: transparent;
-  color: var(--text-muted);
-  font-size: 12px;
-  cursor: pointer;
-  padding: 2px 6px;
-}
-
-.ai-clear-btn:hover {
-  color: var(--accent-amber-text);
-}
-
-.ai-fallback-note {
-  font-size: 12px;
-  color: var(--accent-amber-text);
-  background-color: var(--accent-amber-soft);
-  border: 1px solid var(--accent-amber-border);
-  border-radius: var(--radius-xs);
-  padding: 5px 10px;
-}
-
-.ai-loading-row {
-  font-size: 12.5px;
-  color: var(--text-muted);
-  padding: 8px 2px;
-}
-
-.ai-reply-bubble {
-  padding: 8px 12px;
-  border-radius: var(--radius-sm);
-  border: 1px solid var(--border-color);
-  background-color: var(--bg-subtle);
-}
-
-.ai-reply-bubble.is-ok {
-  border-color: var(--brand-pine-border);
-  background-color: var(--brand-pine-soft);
-}
-
-.ai-reply-bubble.is-alt {
-  border-color: var(--accent-amber-border);
-  background-color: var(--accent-amber-soft);
-}
-
-.ai-reply-text {
-  margin: 0;
-  font-size: 13px;
-  line-height: 1.55;
-  color: var(--text-primary);
-}
-
-.ai-options-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(310px, 1fr));
-  gap: 9px;
-}
-
-.ai-opt-card {
-  border: 1px solid var(--border-color);
-  border-radius: var(--radius-sm);
-  padding: 10px 11px;
-  background-color: var(--bg-surface);
-  display: flex;
-  flex-direction: column;
-  gap: 7px;
-  cursor: pointer;
-  transition: border-color 0.16s ease, box-shadow 0.16s ease, background-color 0.16s ease;
-}
-
-.ai-opt-card:hover {
-  border-color: var(--brand-pine-border);
-  background-color: var(--bg-hover);
-}
-
-.ai-opt-card.active {
-  border-color: var(--brand-pine);
-  box-shadow: 0 0 0 1px var(--brand-pine);
-}
-
-.opt-head {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 8px;
-}
-
-.opt-title-wrap {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  flex-wrap: wrap;
-}
-
-.opt-rank {
-  font-size: 10.5px;
-  font-weight: 700;
-  padding: 1px 6px;
-  border-radius: var(--radius-xs);
-  background-color: var(--brand-pine);
-  color: #FFFFFF;
-}
-
-.ai-opt-card.approx .opt-rank {
-  background-color: var(--accent-amber);
-}
-
-.opt-title {
-  font-size: 13px;
-  color: var(--text-primary);
-}
-
-.opt-price {
-  font-size: 13.5px;
-  font-weight: 700;
-  color: var(--text-primary);
-  flex-shrink: 0;
-}
-
-.opt-price.free {
-  color: var(--color-success);
-}
-
-.opt-tags {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 5px;
-}
-
-.opt-tag {
-  font-size: 10.5px;
-  padding: 1px 6px;
-}
-
-.opt-dur {
-  font-size: 11px;
-  color: var(--text-muted);
-  margin-left: auto;
-}
-
-.opt-reason {
-  margin: 0;
-  font-size: 12px;
-  line-height: 1.45;
-  color: var(--text-secondary);
-}
-
-.opt-walk-note {
-  font-size: 11.5px;
-  color: var(--accent-amber-text);
-  background-color: var(--accent-amber-soft);
-  border: 1px solid var(--accent-amber-border);
-  border-radius: var(--radius-xs);
-  padding: 4px 8px;
-}
-
-.opt-legs {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  border-top: 1px solid var(--divider-color);
-  padding-top: 7px;
-}
-
-.leg-row {
-  display: flex;
-  align-items: flex-end;
-  justify-content: space-between;
-  gap: 10px;
-  flex-wrap: wrap;
-  padding: 6px 8px;
-  border-radius: var(--radius-xs);
-  background-color: var(--bg-subtle);
-}
-
-.leg-main {
-  display: flex;
-  flex-direction: column;
-  gap: 3px;
-  min-width: 190px;
-  flex: 1;
-}
-
-.leg-route-line {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  flex-wrap: wrap;
-}
-
-.leg-step {
-  font-size: 10.5px;
-  font-weight: 700;
-  color: var(--accent-amber-text);
-}
-
-.leg-time {
-  font-size: 12.5px;
-  font-weight: 700;
-  color: var(--text-primary);
-}
-
-.leg-meta {
-  font-size: 11.5px;
-  color: var(--text-secondary);
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px;
-}
-
-.low-seat {
-  color: var(--accent-amber-text);
-  font-weight: 600;
-}
-
-.leg-seat-tip {
-  font-size: 11.5px;
-  color: var(--brand-pine);
-  font-weight: 500;
-}
-
-.leg-board-tip {
-  font-size: 11px;
-  color: var(--text-muted);
-}
-
-.leg-actions {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  flex-shrink: 0;
-}
-
-.ai-quick-replies {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 6px;
-}
-
-.qr-label {
-  font-size: 11.5px;
-  color: var(--text-muted);
-}
-
-.qr-chip {
-  border: 1px solid var(--brand-pine-border);
-  background-color: var(--bg-surface);
-  color: var(--brand-pine);
-  font-size: 11.5px;
-  font-weight: 500;
-  padding: 2px 9px;
-  border-radius: var(--radius-pill);
-  cursor: pointer;
-  transition: background-color 0.15s ease, color 0.15s ease;
-}
-
-.qr-chip:hover {
-  background-color: var(--brand-pine);
-  color: #FFFFFF;
-}
-
-.ai-fold-enter-active,
-.ai-fold-leave-active {
-  transition: opacity 0.18s ease, transform 0.18s ease;
-}
-
-.ai-fold-enter-from,
-.ai-fold-leave-to {
-  opacity: 0;
-  transform: translateY(-4px);
-}
-
-@media (max-width: 768px) {
-  .ai-bar {
-    flex-wrap: wrap;
-  }
-  .ai-bar-actions {
-    width: 100%;
-    justify-content: flex-end;
-  }
-}
+.assistant { display: grid; grid-template-columns: 1.16fr 1fr; gap: 20px; }
+.single { grid-template-columns: 1fr; max-width: 700px; margin: 45px auto 0; }
+.thread { display: flex; flex-direction: column; }
+.spark { display: grid; place-items: center; width: 32px; height: 32px; border-radius: 10px; color: white; background: linear-gradient(135deg,#71a8ff,#215ef5 60%,#8567ef); }
+.greeting { text-align: center; padding: 54px 10px 32px; color: var(--text-muted); }
+h1 { color: var(--text-primary); font-size: 26px; margin: 0 0 6px; }
+.talk { padding: 20px 22px 0; display: flex; flex-direction: column; gap: 16px; overflow-wrap: anywhere; }
+.question { align-self: end; max-width: 88%; background: var(--brand-primary-soft); color: #163d76; padding: 11px 16px; border-radius: 14px 4px 14px 14px; }
+.answer { display: flex; gap: 10px; font-size: 15px; line-height: 1.8; }
+.answer svg { flex: none; margin-top: 4px; color: var(--brand-primary); }
+p { margin: 0; white-space: pre-wrap; }
+.emphasis, .route { color: var(--brand-primary); font-weight: 650; }
+details, .note, small, footer { color: var(--text-muted); font-size: 13px; }
+details .question { width: fit-content; margin: 14px 0 10px auto; }
+summary { cursor: pointer; }
+article { padding: 17px; border: 1px solid #d1def3; border-radius: 14px; background: linear-gradient(#f6f9ff, white); margin-left: 28px; }
+.note, .legs { margin-bottom: 12px; }
+.row, .route { display: flex; align-items: center; gap: 9px; }
+.row > b, .bottom .el-button { margin-left: auto; font-size: 16px; }
+.journey { display: grid; grid-template-columns: 1fr 27% 1fr; color: var(--text-secondary); padding: 16px 0; font-size: 13px; align-items: center; }
+.journey strong { display: block; font: bold 28px/1.4 Arial, sans-serif; color: var(--text-primary); }
+.journey div:last-child { text-align: right; }
+.duration { text-align: center; font-size: 12px; }
+.duration i { display: block; height: 1px; background: #a5b5cc; margin: 6px 0; }
+.bottom { border-top: 1px dashed #d6dfed; padding-top: 13px; }
+.bottom small { display: block; margin-top: 3px; }
+.input-area { margin-top: auto; padding: 20px 22px 24px; display: flex; flex-direction: column; gap: 14px; }
+.single .input-area { flex-direction: column-reverse; }
+.choices { display: flex; gap: 8px; flex-wrap: wrap; }
+.choices button { padding: 6px 11px; border-radius: 16px; font-size: 13px; text-align: left; color: var(--text-secondary); border: 1px solid var(--border-color); background: white; cursor: pointer; }
+.choices button:hover, .choices button[aria-pressed=true] { color: var(--brand-primary); border-color: var(--brand-primary-border); background: var(--brand-primary-soft); }
+form { display: flex; gap: 10px; border: 1px solid #d4dceb; border-radius: 13px; padding: 8px 8px 8px 14px; box-shadow: var(--shadow-xs); }
+form:focus-within { border-color: var(--brand-primary); }
+form input { flex: 1; min-width: 0; font: inherit; border: none; outline: none; }
+form .el-button { width: 36px; height: 36px; font-size: 20px; }
+footer { text-align: center; margin-top: 16px; }
 </style>

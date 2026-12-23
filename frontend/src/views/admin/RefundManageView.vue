@@ -61,7 +61,7 @@
             <span class="mono-num order-no">{{ row.orderNo }}</span>
           </template>
         </el-table-column>
-        <el-table-column label="乘客" width="150">
+        <el-table-column label="乘客" width="122">
           <template #default="{ row }">
             <strong class="passenger-name">{{ row.passengerName }}</strong>
             <div class="mono-num sub-txt">{{ row.studentNo }}</div>
@@ -84,7 +84,7 @@
             <span class="mono-num price-txt">{{ formatMoney(row.amount) }}</span>
           </template>
         </el-table-column>
-        <el-table-column label="退票理由 / 审批意见" min-width="210">
+        <el-table-column label="退票理由 / 审批意见" min-width="155">
           <template #default="{ row }">
             <div v-if="row.refundReason" class="reason-txt">理由：{{ row.refundReason }}</div>
             <div v-if="row.reviewRemark" class="sub-txt">意见：{{ row.reviewRemark }}</div>
@@ -98,7 +98,7 @@
             </span>
           </template>
         </el-table-column>
-        <el-table-column label="操作" width="130" fixed="right" align="center">
+        <el-table-column label="操作" width="104" fixed="right" align="center">
           <template #default="{ row }">
             <el-button
               v-if="row.orderStatus === 'REFUND_PENDING'"
@@ -191,21 +191,24 @@
 
 <script setup>
 import { onMounted, reactive, ref } from 'vue'
+import { useRoute } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import { Filter, Search } from '@element-plus/icons-vue'
 import { getCommonRoutesApi } from '@/api/common'
 import { getAdminOrdersApi, reviewRefundApi } from '@/api/admin'
 import { formatMoney, formatTime, ORDER_STATUS_META } from '@/utils/format'
 
+const emit = defineEmits(['reviewed'])
 const loading = ref(false)
 const routeOptions = ref([])
 const rows = ref([])
 const total = ref(0)
 
+const route = useRoute()
 const query = reactive({
-  orderStatus: '',
+  orderStatus: route.query.pending === '1' ? 'REFUND_PENDING' : '',
   routeId: null,
-  departDate: '',
+  departDate: /^\d{4}-\d{2}-\d{2}$/.test(route.query.date) ? route.query.date : '',
   keyword: '',
   pageNum: 1,
   pageSize: 10
@@ -282,6 +285,7 @@ async function submitReview() {
     })
     ElMessage.success(reviewDialog.action === 'APPROVE' ? '已审核通过，座位已释放并回补余票' : '已驳回退票申请')
     reviewDialog.visible = false
+    emit('reviewed')
     await loadData()
   } finally {
     reviewDialog.submitting = false
@@ -354,8 +358,8 @@ onMounted(async () => {
   display: inline-block;
   padding: 0 6px;
   border-radius: 4px;
-  background-color: var(--brand-pine-soft);
-  color: var(--brand-pine);
+  background-color: var(--brand-blue-soft);
+  color: var(--brand-blue);
   font-weight: 700;
 }
 

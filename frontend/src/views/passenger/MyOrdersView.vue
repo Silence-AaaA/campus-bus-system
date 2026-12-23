@@ -2,9 +2,9 @@
   <div>
     <div class="page-header">
       <div class="page-title-group">
-        <h2 class="page-title">我的订票与凭证</h2>
-        <p class="page-subtitle">查看电子乘车凭证、到站时刻或申请退票。</p>
+        <h2 class="page-title">我的行程</h2>
       </div>
+      <router-link to="/passenger/schedules" class="return">查询班次 →</router-link>
     </div>
 
     <!-- 状态胶囊 Tabs -->
@@ -47,71 +47,27 @@
       <el-button @click="handleReset">重置</el-button>
     </div>
 
-    <div class="table-card">
-      <el-table v-loading="loading" :data="rows" :row-class-name="rowClassName">
-        <el-table-column label="订单号" prop="orderNo" width="195">
-          <template #default="{ row }">
-            <span class="mono-num order-no-txt">{{ row.orderNo }}</span>
-          </template>
-        </el-table-column>
-
-        <el-table-column label="线路 / 班次" min-width="230">
-          <template #default="{ row }">
-            <div class="cell-strong">
-              <span>{{ row.routeName }}</span>
-              <span v-if="row.scheduleStatus === 'CANCELLED'" class="flat-badge danger" style="margin-left: 6px;">班次已取消</span>
-            </div>
-            <div class="cell-sub mono-num">
-              {{ row.departDate }} {{ formatTime(row.departTime) }} · {{ row.busPlate }}
-            </div>
-          </template>
-        </el-table-column>
-
-        <el-table-column label="座位" width="86" align="center">
-          <template #default="{ row }">
-            <span class="mono-num seat-pill">{{ row.seatNo }}</span>
-          </template>
-        </el-table-column>
-
-        <el-table-column label="成交票价" width="100" align="right">
-          <template #default="{ row }">
-            <span class="mono-num price-col">{{ formatMoney(row.amount) }}</span>
-          </template>
-        </el-table-column>
-
-        <el-table-column label="状态" width="180" align="center">
-          <template #default="{ row }">
-            <span class="flat-badge" :class="orderBadgeType(row.orderStatus)">
-              {{ orderStatusLabel(row.orderStatus) }}
-            </span>
-          </template>
-        </el-table-column>
-
-        <el-table-column label="下单时间" width="165">
-          <template #default="{ row }">
-            <span class="mono-num cell-sub">{{ row.createdAt }}</span>
-          </template>
-        </el-table-column>
-
-        <el-table-column label="操作" width="200" fixed="right">
-          <template #default="{ row }">
-            <el-button link type="primary" @click="openVoucher(row.id)">
-              <el-icon><Ticket /></el-icon>
-              <span>电子凭证</span>
-            </el-button>
-            <el-button
-              v-if="row.orderStatus === 'BOOKED'"
-              link
-              type="danger"
-              :disabled="!row.canRefund"
-              @click="openRefundDialog(row)"
-            >
-              申请退票
-            </el-button>
-          </template>
-        </el-table-column>
-      </el-table>
-
+    <section v-loading="loading" class="orders">
+      <el-empty v-if="!rows.length && !loading" description="暂无符合条件的行程" />
+      <article v-for="row in rows" :key="row.id" class="surface">
+        <header class="surface-head">
+          <strong>{{ row.departDate }}　{{ row.routeCode }} · {{ row.routeName }}</strong>
+          <span v-if="row.scheduleStatus === 'CANCELLED'" class="flat-badge danger">班次已取消</span>
+          <span class="flat-badge" :class="orderBadgeType(row.orderStatus)">{{ orderStatusLabel(row.orderStatus) }}</span>
+        </header>
+        <div class="journey">
+          <div><b>{{ formatTime(row.departTime) }}</b>{{ row.originCampus }}</div>
+          <div class="duration">{{ row.durationMin }} 分钟<span></span></div>
+          <div><b>{{ stopTime(row, row.durationMin) }}</b>{{ row.destCampus }}</div>
+          <div><strong>{{ row.seatNo }} · {{ formatMoney(row.amount) }}</strong>{{ row.busPlate }}</div>
+          <el-button link type="primary" :icon="MapLocation" @click="openMap(row)">到站时刻</el-button>
+          <el-button type="primary" :icon="Ticket" @click="openVoucher(row.id)">电子凭证</el-button>
+        </div>
+        <footer>
+          <span>订单号 {{ row.orderNo }}　·　下单时间 {{ row.createdAt }}</span>
+          <el-button v-if="row.orderStatus === 'BOOKED'" link type="danger" :disabled="!row.canRefund" @click="openRefundDialog(row)">申请退票</el-button>
+        </footer>
+      </article>
       <div class="pagination-bar">
         <el-pagination
           v-model:current-page="query.pageNum"
@@ -123,7 +79,7 @@
           @size-change="handleSizeChange"
         />
       </div>
-    </div>
+    </section>
 
     <!-- 实体票根风格电子乘车凭证弹窗 -->
     <el-dialog v-model="voucherVisible" title="电子乘车凭证" width="520px" destroy-on-close>
@@ -133,7 +89,7 @@
           <strong>班次已取消警示：</strong>该班次已被管理员取消，您可不受 15 分钟截止限制直接发起退票申请。
         </div>
 
-        <!-- 深松墨绿票头 -->
+        <!-- 蓝色票头 -->
         <div class="bp-header">
           <div class="bp-brand">
             <span class="bp-logo">校途</span>
@@ -156,8 +112,8 @@
             <div class="bp-track">
               <span class="route-code-pill soft">{{ voucher.routeCode }}</span>
               <svg viewBox="0 0 120 18" width="100%" height="18" aria-hidden="true">
-                <line x1="6" y1="9" x2="108" y2="9" stroke="#9BC0BC" stroke-width="2" stroke-dasharray="4 4" />
-                <circle cx="6" cy="9" r="4" fill="#134E4A" />
+                <line x1="6" y1="9" x2="108" y2="9" stroke="#b6ccff" stroke-width="2" stroke-dasharray="4 4" />
+                <circle cx="6" cy="9" r="4" fill="#215ef5" />
                 <path d="M106 4 L115 9 L106 14" fill="none" stroke="#E85D04" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" />
               </svg>
               <span class="bp-dur mono-num">约 {{ voucher.durationMin }} 分钟</span>
@@ -245,13 +201,13 @@
                   y="0"
                   :width="bar.w"
                   height="34"
-                  fill="#11221F"
+                  fill="#13203a"
                 />
               </svg>
               <span class="barcode-tip mono-num">上车请向驾驶员出示本凭证</span>
             </div>
 
-            <el-button type="primary" plain @click="openVoucherMap">
+            <el-button type="primary" plain @click="openMap(voucher)">
               <el-icon><MapLocation /></el-icon>
               <span>查看路线图</span>
             </el-button>
@@ -306,7 +262,7 @@ import { ElMessage } from 'element-plus'
 import { MapLocation, Search, Ticket } from '@element-plus/icons-vue'
 import { getCommonRoutesApi } from '@/api/common'
 import { applyRefundApi, getPassengerOrderDetailApi, getPassengerOrdersApi } from '@/api/passenger'
-import { formatMoney, formatTime, ORDER_STATUS_META } from '@/utils/format'
+import { formatMoney, formatTime, stopTime, ORDER_STATUS_META } from '@/utils/format'
 import RouteMapModal from '@/components/RouteMapModal.vue'
 
 const statusTabs = [
@@ -400,10 +356,6 @@ function barcodeBars(seedStr) {
   return bars
 }
 
-function rowClassName({ row }) {
-  return row.scheduleStatus === 'CANCELLED' && row.orderStatus === 'BOOKED' ? 'row-cancelled-alert' : ''
-}
-
 function switchStatus(status) {
   query.orderStatus = status
   query.pageNum = 1
@@ -456,11 +408,11 @@ async function openVoucher(orderId) {
   }
 }
 
-function openVoucherMap() {
-  if (!voucher.value) return
-  mapState.routeId = voucher.value.routeId
-  mapState.departDate = voucher.value.departDate
-  mapState.departTime = voucher.value.departTime
+function openMap(order) {
+  if (!order) return
+  mapState.routeId = order.routeId
+  mapState.departDate = order.departDate
+  mapState.departTime = order.departTime
   mapState.visible = true
 }
 
@@ -520,49 +472,24 @@ onMounted(async () => {
 
 .status-tab:hover {
   background-color: var(--bg-hover);
-  color: var(--brand-pine);
+  color: var(--brand-blue);
 }
 
 .status-tab.active {
-  background-color: var(--brand-pine);
+  background-color: var(--brand-blue);
   color: #FFFFFF;
-  box-shadow: 0 2px 8px rgba(19, 78, 74, 0.22);
+  box-shadow: 0 2px 8px rgba(33, 94, 245, 0.22);
 }
 
-.order-no-txt {
-  font-size: 12.5px;
-  font-weight: 600;
-  color: var(--text-secondary);
-}
-
-.cell-strong {
-  font-weight: 600;
-  color: var(--text-primary);
-}
-
-.cell-sub {
-  margin-top: 3px;
-  font-size: 12px;
-  color: var(--text-muted);
-}
-
-.seat-pill {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  padding: 2px 10px;
-  border-radius: var(--radius-xs);
-  background-color: var(--brand-pine-soft);
-  border: 1px solid var(--brand-pine-border);
-  color: var(--brand-pine);
-  font-weight: 700;
-  font-size: 13px;
-}
-
-.price-col {
-  font-weight: 700;
-  color: var(--text-primary);
-}
+.return { color: var(--brand-primary); text-decoration: none; }
+.orders { display: grid; gap: 16px; min-height: 145px; }
+.journey, footer { display: flex; align-items: center; padding: 17px 24px; color: var(--text-secondary); }
+.journey > div { flex: 1; font-size: 13px; }
+.journey b, .journey strong { display: block; color: var(--text-primary); font-size: 16px; }
+.journey b { font: 700 25px/1.4 Arial, sans-serif; }
+.journey .duration { text-align: center; flex: .7; margin-right: 36px; color: var(--text-muted); }
+.duration span { display: block; border-top: 1px solid var(--border-strong); margin-top: 6px; }
+footer { justify-content: space-between; border-top: 1px dashed var(--border-color); font-size: 12px; color: var(--text-muted); padding-block: 12px; }
 
 /* 实体登车票根 */
 .boarding-pass {
@@ -594,7 +521,7 @@ onMounted(async () => {
   justify-content: space-between;
   gap: 12px;
   padding: 16px 20px;
-  background: linear-gradient(135deg, #165B56 0%, #134E4A 60%, #0D3835 100%);
+  background: linear-gradient(135deg, #3064d8 0%, #215ef5 60%, #174aca 100%);
   color: #FFFFFF;
 }
 
@@ -631,7 +558,7 @@ onMounted(async () => {
 
 .bp-order {
   font-size: 11.5px;
-  color: rgba(204, 232, 228, 0.85);
+  color: rgba(211, 227, 255, 0.85);
   margin-top: 2px;
 }
 
@@ -713,7 +640,7 @@ onMounted(async () => {
 .strip-time {
   font-size: 24px;
   font-weight: 700;
-  color: var(--brand-pine);
+  color: var(--brand-blue);
   line-height: 1.1;
 }
 
@@ -753,7 +680,7 @@ onMounted(async () => {
   border-radius: 50%;
   background-color: #FFFFFF;
   border: 1px solid var(--border-strong);
-  box-shadow: inset 0 2px 4px rgba(17, 34, 31, 0.08);
+  box-shadow: inset 0 2px 4px rgba(19, 32, 58, 0.08);
 }
 
 .tear-hole.left {

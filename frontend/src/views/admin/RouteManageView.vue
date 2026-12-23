@@ -74,19 +74,20 @@
             </span>
           </template>
         </el-table-column>
-        <el-table-column label="操作" width="320" fixed="right">
+        <el-table-column label="操作" width="198" fixed="right">
           <template #default="{ row }">
             <el-button link type="primary" @click="openStopsDrawer(row)">站点与地图</el-button>
-            <el-button link type="primary" @click="openPreviewMap(row)">预览</el-button>
             <el-button link type="primary" @click="openRouteDialog(row)">编辑</el-button>
-            <el-button
-              link
-              :type="row.status === 1 ? 'warning' : 'success'"
-              @click="toggleStatus(row)"
-            >
-              {{ row.status === 1 ? '停用' : '启用' }}
-            </el-button>
-            <el-button link type="danger" @click="removeRoute(row)">删除</el-button>
+            <el-dropdown class="row-menu" trigger="click">
+              <el-button link type="primary">更多</el-button>
+              <template #dropdown>
+                <el-dropdown-menu>
+                  <el-dropdown-item @click="openPreviewMap(row)">预览线路</el-dropdown-item>
+                  <el-dropdown-item @click="toggleStatus(row)">{{ row.status === 1 ? '停用线路' : '启用线路' }}</el-dropdown-item>
+                  <el-dropdown-item @click="removeRoute(row)">删除线路</el-dropdown-item>
+                </el-dropdown-menu>
+              </template>
+            </el-dropdown>
           </template>
         </el-table-column>
       </el-table>
@@ -544,7 +545,7 @@ function renderPickerMarkers() {
   if (latLngs.length >= 2) {
     const roadPath = resolveRoutePolyline(drawer.route?.routeCode, latLngs)
     L.polyline(roadPath, { color: '#FFFFFF', weight: 8, opacity: 0.92, lineJoin: 'round', lineCap: 'round' }).addTo(stopLayerGroup)
-    L.polyline(roadPath, { color: '#134E4A', weight: 4.5, opacity: 0.96, lineJoin: 'round', lineCap: 'round' }).addTo(stopLayerGroup)
+    L.polyline(roadPath, { color: '#215ef5', weight: 4.5, opacity: 0.96, lineJoin: 'round', lineCap: 'round' }).addTo(stopLayerGroup)
     pickerMap.fitBounds(L.latLngBounds(roadPath), { padding: [40, 40], maxZoom: 18 })
   } else if (latLngs.length === 1) {
     pickerMap.setView(latLngs[0], 17)
@@ -652,7 +653,7 @@ onMounted(loadData)
 
 .price-txt {
   font-weight: 700;
-  color: var(--brand-pine);
+  color: var(--brand-blue);
 }
 
 .stop-count-pill {
@@ -681,7 +682,7 @@ onMounted(loadData)
   border: 1px solid var(--border-color);
   border-radius: var(--radius-md);
   overflow: hidden;
-  background-color: #E7ECE9;
+  background-color: #e9eef8;
   box-shadow: var(--shadow-xs);
 }
 

@@ -50,7 +50,7 @@
             </div>
           </template>
         </el-table-column>
-        <el-table-column label="车牌号" width="120">
+        <el-table-column label="车牌号" width="112">
           <template #default="{ row }">
             <span class="mono-num plate-chip">{{ row.busPlate }}</span>
           </template>
@@ -60,12 +60,12 @@
             <span class="mono-num">{{ row.departDate }} {{ formatTime(row.departTime) }}</span>
           </template>
         </el-table-column>
-        <el-table-column label="票价" width="96" align="right">
+        <el-table-column label="票价" width="78" align="right">
           <template #default="{ row }">
             <span class="mono-num price-txt">{{ formatMoney(row.price) }}</span>
           </template>
         </el-table-column>
-        <el-table-column label="余票 / 总座" width="136" align="center">
+        <el-table-column label="余票 / 总座" width="116" align="center">
           <template #default="{ row }">
             <div class="seat-meter-cell">
               <span class="mono-num">{{ row.remainingSeats }} / {{ row.totalSeats }}</span>
@@ -91,37 +91,23 @@
             </span>
           </template>
         </el-table-column>
-        <el-table-column label="操作" width="320" fixed="right">
+        <el-table-column label="操作" width="185" fixed="right">
           <template #default="{ row }">
             <el-button link type="primary" @click="openSeatModal(row)">座位图</el-button>
             <el-button link type="primary" :disabled="row.status === 'CANCELLED'" @click="openEditDialog(row)">
               编辑
             </el-button>
-            <el-button
-              v-if="row.status === 'OPEN'"
-              link
-              type="warning"
-              @click="changeStatus(row, 'CLOSED')"
-            >
-              停售
-            </el-button>
-            <el-button
-              v-if="row.status === 'CLOSED'"
-              link
-              type="success"
-              @click="changeStatus(row, 'OPEN')"
-            >
-              恢复在售
-            </el-button>
-            <el-button
-              v-if="row.status !== 'CANCELLED'"
-              link
-              type="danger"
-              @click="changeStatus(row, 'CANCELLED')"
-            >
-              取消
-            </el-button>
-            <el-button link type="danger" @click="removeSchedule(row)">删除</el-button>
+            <el-dropdown class="row-menu" trigger="click">
+              <el-button link type="primary">更多</el-button>
+              <template #dropdown>
+                <el-dropdown-menu>
+                  <el-dropdown-item v-if="row.status === 'OPEN'" @click="changeStatus(row, 'CLOSED')">停售</el-dropdown-item>
+                  <el-dropdown-item v-if="row.status === 'CLOSED'" @click="changeStatus(row, 'OPEN')">恢复在售</el-dropdown-item>
+                  <el-dropdown-item v-if="row.status !== 'CANCELLED'" @click="changeStatus(row, 'CANCELLED')">取消班次</el-dropdown-item>
+                  <el-dropdown-item @click="removeSchedule(row)">删除班次</el-dropdown-item>
+                </el-dropdown-menu>
+              </template>
+            </el-dropdown>
           </template>
         </el-table-column>
       </el-table>
@@ -438,7 +424,7 @@ onMounted(async () => {
 
 .price-txt {
   font-weight: 700;
-  color: var(--brand-pine);
+  color: var(--brand-blue);
 }
 
 .seat-meter-cell {
@@ -483,7 +469,7 @@ onMounted(async () => {
   margin-left: auto;
   font-size: 12.5px;
   font-weight: 700;
-  color: var(--brand-pine);
+  color: var(--brand-blue);
 }
 
 .sms-sub {

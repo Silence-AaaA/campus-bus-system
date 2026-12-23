@@ -1,30 +1,28 @@
-/* 现代轨道导视风（Transit Editorial）设计令牌：深松墨绿 + 信号琥珀橙 */
 :root {
   /* 画布与表面层级 */
-  --bg-canvas: #F3F5F2;
+  --bg-canvas: #f5f7fb;
   --bg-surface: #FFFFFF;
-  --bg-subtle: #EDF1EE;
-  --bg-hover: #F5F8F6;
+  --bg-subtle: #eff3fa;
+  --bg-hover: #f6f9ff;
   --bg-glass: rgba(255, 255, 255, 0.88);
-  --border-color: #DCE3DE;
-  --border-strong: #C2CDC6;
-  --divider-color: #E8EEEA;
+  --border-color: #e3e8f1;
+  --border-strong: #c6d1e2;
+  --divider-color: #eaf0f7;
 
-  /* 品牌主色：深松墨绿 */
-  --brand-pine: #134E4A;
-  --brand-pine-dark: #0D3835;
-  --brand-pine-deep: #092725;
-  --brand-pine-mid: #1F6F68;
-  --brand-pine-soft: #E7F3F1;
-  --brand-pine-border: #B3D4CE;
+  --brand-blue: #215ef5;
+  --brand-blue-dark: #174aca;
+  --brand-blue-deep: #132e69;
+  --brand-blue-mid: #3c76fc;
+  --brand-blue-soft: #edf4ff;
+  --brand-blue-border: #c1d6ff;
 
   /* 兼容别名 */
-  --brand-navy: #134E4A;
-  --brand-navy-dark: #0D3835;
-  --brand-primary: #134E4A;
-  --brand-primary-hover: #0F3F3C;
-  --brand-primary-soft: #E7F3F1;
-  --brand-primary-border: #B3D4CE;
+  --brand-navy: #215ef5;
+  --brand-navy-dark: #174aca;
+  --brand-primary: #215ef5;
+  --brand-primary-hover: #184ccd;
+  --brand-primary-soft: #edf4ff;
+  --brand-primary-border: #c1d6ff;
 
   /* 信号强调色：琥珀橙 */
   --accent-amber: #E85D04;
@@ -33,16 +31,15 @@
   --accent-amber-border: #FBCBA8;
   --accent-amber-text: #B84700;
 
-  /* 文本层级（带微弱墨绿倾向，更温润协调） */
-  --text-primary: #11221F;
-  --text-secondary: #3D524E;
-  --text-muted: #647874;
+  --text-primary: #13203a;
+  --text-secondary: #40506b;
+  --text-muted: #64718a;
   --text-inverse: #FFFFFF;
 
   /* 语义状态色 */
-  --color-success: #15803D;
-  --color-success-bg: #ECFDF5;
-  --color-success-border: #86EFAC;
+  --color-success: #205bd8;
+  --color-success-bg: #edf4ff;
+  --color-success-border: #b3ceff;
 
   --color-warning: #C2410C;
   --color-warning-bg: #FFF7ED;
@@ -52,29 +49,29 @@
   --color-danger-bg: #FEF2F2;
   --color-danger-border: #FCA5A5;
 
-  --color-info: #0F766E;
-  --color-info-bg: #F0FDFA;
-  --color-info-border: #99F6E4;
+  --color-info: #385baf;
+  --color-info-bg: #f1f5ff;
+  --color-info-border: #c8dbff;
 
-  --color-neutral: #526561;
-  --color-neutral-bg: #EEF2F0;
-  --color-neutral-border: #CFD8D3;
+  --color-neutral: #596984;
+  --color-neutral-bg: #f2f5fa;
+  --color-neutral-border: #d8dfec;
 
   /* 2+2 车厢选座色系 */
   --seat-available-bg: #FFFFFF;
-  --seat-available-border: #6E9E97;
-  --seat-available-head: #D8EAE6;
-  --seat-available-text: #134E4A;
+  --seat-available-border: #88a8df;
+  --seat-available-head: #e5eeff;
+  --seat-available-text: #215ef5;
 
-  --seat-selected-bg: #134E4A;
-  --seat-selected-border: #0D3835;
+  --seat-selected-bg: #215ef5;
+  --seat-selected-border: #174aca;
   --seat-selected-head: #E85D04;
   --seat-selected-text: #FFFFFF;
 
-  --seat-locked-bg: #E6ECE8;
-  --seat-locked-border: #C2CDC6;
-  --seat-locked-head: #CFD8D3;
-  --seat-locked-text: #7A8C88;
+  --seat-locked-bg: #edf1f7;
+  --seat-locked-border: #c6d1e2;
+  --seat-locked-head: #d8dfec;
+  --seat-locked-text: #8390a4;
 
   /* 圆角阶梯 */
   --radius-xs: 6px;
@@ -83,11 +80,10 @@
   --radius-lg: 16px;
   --radius-pill: 999px;
 
-  /* 柔和墨绿系环境阴影 */
-  --shadow-xs: 0 1px 2px rgba(17, 34, 31, 0.04);
-  --shadow-sm: 0 2px 8px rgba(17, 34, 31, 0.06), 0 1px 2px rgba(17, 34, 31, 0.03);
-  --shadow-md: 0 10px 26px rgba(17, 34, 31, 0.08), 0 2px 6px rgba(17, 34, 31, 0.04);
-  --shadow-lg: 0 24px 56px rgba(13, 56, 53, 0.16), 0 6px 16px rgba(13, 56, 53, 0.06);
+  --shadow-xs: 0 1px 2px rgba(19, 32, 58, 0.04);
+  --shadow-sm: 0 2px 8px rgba(19, 32, 58, 0.06), 0 1px 2px rgba(19, 32, 58, 0.03);
+  --shadow-md: 0 10px 26px rgba(19, 32, 58, 0.08), 0 2px 6px rgba(19, 32, 58, 0.04);
+  --shadow-lg: 0 24px 56px rgba(19, 44, 85, 0.16), 0 6px 16px rgba(19, 44, 85, 0.06);
 
   /* 动效曲线 */
   --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
@@ -98,32 +94,32 @@
   --font-mono: "JetBrains Mono", "DIN Alternate", "Cascadia Mono", "Consolas", "SFMono-Regular", monospace;
 
   /* 深度覆盖 Element Plus 主题变量 */
-  --el-color-primary: #134E4A;
-  --el-color-primary-dark-2: #0D3835;
-  --el-color-primary-light-3: #2A6F6A;
-  --el-color-primary-light-5: #5E9893;
-  --el-color-primary-light-7: #9BC0BC;
-  --el-color-primary-light-8: #C2DAD7;
-  --el-color-primary-light-9: #E7F3F1;
+  --el-color-primary: #215ef5;
+  --el-color-primary-dark-2: #174aca;
+  --el-color-primary-light-3: #5081f8;
+  --el-color-primary-light-5: #81a6fa;
+  --el-color-primary-light-7: #b6ccff;
+  --el-color-primary-light-8: #d2e2ff;
+  --el-color-primary-light-9: #edf4ff;
 
-  --el-color-success: #15803D;
-  --el-color-success-light-9: #ECFDF5;
+  --el-color-success: #205bd8;
+  --el-color-success-light-9: #edf4ff;
   --el-color-warning: #C2410C;
   --el-color-warning-light-9: #FFF7ED;
   --el-color-danger: #B91C1C;
   --el-color-danger-light-9: #FEF2F2;
-  --el-color-info: #526561;
+  --el-color-info: #596984;
 
-  --el-border-color: #CFD8D3;
-  --el-border-color-light: #DCE3DE;
-  --el-border-color-lighter: #E8EEEA;
-  --el-bg-color-page: #F3F5F2;
-  --el-text-color-primary: #11221F;
-  --el-text-color-regular: #3D524E;
-  --el-text-color-secondary: #647874;
-  --el-text-color-placeholder: #8B9D99;
-  --el-fill-color-light: #F3F6F4;
-  --el-fill-color-lighter: #F8FAF9;
+  --el-border-color: #d8dfec;
+  --el-border-color-light: #e3e8f1;
+  --el-border-color-lighter: #eaf0f7;
+  --el-bg-color-page: #f5f7fb;
+  --el-text-color-primary: #13203a;
+  --el-text-color-regular: #40506b;
+  --el-text-color-secondary: #64718a;
+  --el-text-color-placeholder: #8c98ad;
+  --el-fill-color-light: #f4f7fc;
+  --el-fill-color-lighter: #f8faff;
 
   --el-border-radius-base: 8px;
   --el-border-radius-small: 6px;

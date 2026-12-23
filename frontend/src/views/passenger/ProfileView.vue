@@ -217,7 +217,7 @@ onMounted(async () => {
   border-radius: var(--radius-lg);
   background:
     radial-gradient(circle at 92% 20%, rgba(232, 93, 4, 0.22), transparent 36%),
-    linear-gradient(135deg, #165B56 0%, #134E4A 58%, #0D3835 100%);
+    linear-gradient(135deg, #3064d8 0%, #215ef5 58%, #174aca 100%);
   color: #FFFFFF;
   box-shadow: var(--shadow-md);
   overflow: hidden;
@@ -265,7 +265,7 @@ onMounted(async () => {
 
 .id-sub {
   font-size: 13px;
-  color: rgba(230, 245, 242, 0.85);
+  color: rgba(231, 240, 255, 0.85);
 }
 
 .id-sep {
@@ -306,8 +306,8 @@ onMounted(async () => {
   width: 28px;
   height: 28px;
   border-radius: 8px;
-  background-color: var(--brand-pine-soft);
-  color: var(--brand-pine);
+  background-color: var(--brand-blue-soft);
+  color: var(--brand-blue);
   font-size: 15px;
 }
 

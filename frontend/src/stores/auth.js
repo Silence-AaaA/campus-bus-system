@@ -23,7 +23,7 @@ export const useAuthStore = defineStore('auth', {
     isAuthenticated: (state) => Boolean(state.token),
     role: (state) => state.user?.role || '',
     homePath: (state) => {
-      if (state.user?.role === 'ADMIN') return '/admin/routes'
+      if (state.user?.role === 'ADMIN') return '/admin/overview'
       if (state.user?.role === 'PASSENGER') return '/passenger/schedules'
       return '/login'
     }

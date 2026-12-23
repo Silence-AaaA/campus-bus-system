@@ -2,8 +2,9 @@ import { createRouter, createWebHistory } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
 
 import LoginView from '@/views/LoginView.vue'
-import PassengerLayout from '@/layouts/PassengerLayout.vue'
-import AdminLayout from '@/layouts/AdminLayout.vue'
+import AppLayout from '@/layouts/AppLayout.vue'
+import AiTripAssistant from '@/components/AiTripAssistant.vue'
+import OverviewView from '@/views/admin/OverviewView.vue'
 import ScheduleHallView from '@/views/passenger/ScheduleHallView.vue'
 import MyOrdersView from '@/views/passenger/MyOrdersView.vue'
 import ProfileView from '@/views/passenger/ProfileView.vue'
@@ -24,12 +25,12 @@ const routes = [
     redirect: () => {
       const auth = useAuthStore()
       if (!auth.isAuthenticated) return '/login'
-      return auth.role === 'ADMIN' ? '/admin/routes' : '/passenger/schedules'
+      return auth.homePath
     }
   },
   {
     path: '/passenger',
-    component: PassengerLayout,
+    component: AppLayout,
     redirect: '/passenger/schedules',
     meta: { role: 'PASSENGER' },
     children: [
@@ -37,13 +38,19 @@ const routes = [
         path: 'schedules',
         name: 'PassengerSchedules',
         component: ScheduleHallView,
-        meta: { role: 'PASSENGER', title: '班次与选座大厅' }
+        meta: { role: 'PASSENGER', title: '班车查询' }
       },
       {
         path: 'orders',
         name: 'PassengerOrders',
         component: MyOrdersView,
-        meta: { role: 'PASSENGER', title: '我的订票与凭证' }
+        meta: { role: 'PASSENGER', title: '我的行程' }
+      },
+      {
+        path: 'assistant',
+        name: 'PassengerAssistant',
+        component: AiTripAssistant,
+        meta: { role: 'PASSENGER', title: '出行助手' }
       },
       {
         path: 'profile',
@@ -55,15 +62,15 @@ const routes = [
   },
   {
     path: '/admin',
-    component: AdminLayout,
-    redirect: '/admin/routes',
+    component: AppLayout,
+    redirect: '/admin/overview',
     meta: { role: 'ADMIN' },
     children: [
       {
-        path: 'routes',
-        name: 'AdminRoutes',
-        component: RouteManageView,
-        meta: { role: 'ADMIN', title: '线路管理' }
+        path: 'overview',
+        name: 'AdminOverview',
+        component: OverviewView,
+        meta: { role: 'ADMIN', title: '运营概览' }
       },
       {
         path: 'schedules',
@@ -72,10 +79,16 @@ const routes = [
         meta: { role: 'ADMIN', title: '班次管理' }
       },
       {
+        path: 'routes',
+        name: 'AdminRoutes',
+        component: RouteManageView,
+        meta: { role: 'ADMIN', title: '线路管理' }
+      },
+      {
         path: 'refunds',
         name: 'AdminRefunds',
         component: RefundManageView,
-        meta: { role: 'ADMIN', title: '订单与退票管理' }
+        meta: { role: 'ADMIN', title: '订单与退票' }
       },
       {
         path: 'stats',

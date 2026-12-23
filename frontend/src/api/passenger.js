@@ -4,6 +4,15 @@ export function getPassengerSchedulesApi(params) {
   return http.get('/passenger/schedules', { params })
 }
 
+export async function getDailySchedules(departDate, routeId) {
+  const schedules = []
+  for (let pageNum = 1; ; pageNum++) {
+    const { list, total } = await getPassengerSchedulesApi({ departDate, routeId, pageNum, pageSize: 100 })
+    schedules.push(...list)
+    if (!list.length || schedules.length >= total) return schedules
+  }
+}
+
 export function getPassengerSeatsApi(scheduleId) {
   return http.get(`/passenger/schedules/${scheduleId}/seats`)
 }

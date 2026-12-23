@@ -276,10 +276,10 @@ function orderStatusLabel(status) {
 .chip-seat.locked {
   background: repeating-linear-gradient(
     -45deg,
-    #E6ECE8,
-    #E6ECE8 3px,
-    #DCE4DF 3px,
-    #DCE4DF 6px
+    #edf1f7,
+    #edf1f7 3px,
+    #dee5f1 3px,
+    #dee5f1 6px
   );
   border-color: var(--seat-locked-border);
 }
@@ -298,8 +298,8 @@ function orderStatusLabel(status) {
   padding: 0 18px 16px;
   border-radius: 36px 36px 20px 20px;
   border: 2px solid var(--border-strong);
-  background: linear-gradient(180deg, #F6F9F7 0%, #FFFFFF 18%, #F8FAF9 100%);
-  box-shadow: inset 0 2px 8px rgba(17, 34, 31, 0.04), var(--shadow-sm);
+  background: linear-gradient(180deg, #f6f9ff 0%, #FFFFFF 18%, #f8faff 100%);
+  box-shadow: inset 0 2px 8px rgba(19, 32, 58, 0.04), var(--shadow-sm);
 }
 
 .bus-windshield {
@@ -309,8 +309,8 @@ function orderStatusLabel(status) {
 .windshield-glass {
   height: 30px;
   border-radius: 22px 22px 8px 8px;
-  background: linear-gradient(180deg, #DCEAE7 0%, #ECF3F1 100%);
-  border: 1px solid var(--brand-pine-border);
+  background: linear-gradient(180deg, #e0eaff 0%, #eff5ff 100%);
+  border: 1px solid var(--brand-blue-border);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -320,7 +320,7 @@ function orderStatusLabel(status) {
   font-size: 11px;
   font-weight: 600;
   letter-spacing: 0.14em;
-  color: var(--brand-pine);
+  color: var(--brand-blue);
 }
 
 .cockpit-bar {
@@ -340,7 +340,7 @@ function orderStatusLabel(status) {
   border-radius: var(--radius-xs);
   background-color: var(--bg-subtle);
   border: 1px solid var(--border-color);
-  color: var(--brand-pine);
+  color: var(--brand-blue);
   font-size: 12px;
   font-weight: 600;
 }
@@ -471,7 +471,7 @@ function orderStatusLabel(status) {
   background-color: var(--seat-available-bg);
   border-color: var(--seat-available-border);
   color: var(--seat-available-text);
-  box-shadow: 0 2px 0 #C8DDD8;
+  box-shadow: 0 2px 0 #cddcf6;
 }
 
 .seat-btn.available .seat-headrest {
@@ -480,16 +480,16 @@ function orderStatusLabel(status) {
 
 .seat-btn.available:hover {
   transform: translateY(-2px);
-  border-color: var(--brand-pine);
-  background-color: var(--brand-pine-soft);
-  box-shadow: 0 4px 10px rgba(19, 78, 74, 0.16);
+  border-color: var(--brand-blue);
+  background-color: var(--brand-blue-soft);
+  box-shadow: 0 4px 10px rgba(33, 94, 245, 0.16);
 }
 
 .seat-btn.selected {
   background-color: var(--seat-selected-bg);
   border-color: var(--seat-selected-border);
   color: var(--seat-selected-text);
-  box-shadow: 0 4px 12px rgba(19, 78, 74, 0.34);
+  box-shadow: 0 4px 12px rgba(33, 94, 245, 0.34);
   animation: seat-pop 0.24s var(--ease-spring);
 }
 
@@ -500,10 +500,10 @@ function orderStatusLabel(status) {
 .seat-btn.locked {
   background: repeating-linear-gradient(
     -45deg,
-    #EEF2EF,
-    #EEF2EF 4px,
-    #E2E8E4 4px,
-    #E2E8E4 8px
+    #eff3fa,
+    #eff3fa 4px,
+    #e2e8f4 4px,
+    #e2e8f4 8px
   );
   border-color: var(--seat-locked-border);
   color: var(--seat-locked-text);
@@ -562,7 +562,7 @@ function orderStatusLabel(status) {
 .detail-seat-pill {
   padding: 2px 9px;
   border-radius: var(--radius-xs);
-  background-color: var(--brand-pine);
+  background-color: var(--brand-blue);
   color: #FFFFFF;
   font-size: 13px;
   font-weight: 700;

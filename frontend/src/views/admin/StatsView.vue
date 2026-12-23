@@ -400,8 +400,8 @@ onMounted(async () => {
 }
 
 .kpi-icon.pine {
-  background-color: var(--brand-pine-soft);
-  color: var(--brand-pine);
+  background-color: var(--brand-blue-soft);
+  color: var(--brand-blue);
 }
 
 .kpi-icon.teal {
@@ -503,7 +503,7 @@ onMounted(async () => {
 
 .rev-num {
   font-weight: 700;
-  color: var(--brand-pine);
+  color: var(--brand-blue);
 }
 
 .muted-num {

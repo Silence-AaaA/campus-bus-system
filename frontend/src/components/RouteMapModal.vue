@@ -92,7 +92,7 @@
 </template>
 
 <script setup>
-import { computed, ref } from 'vue'
+import { computed, onBeforeUnmount, ref } from 'vue'
 import L from 'leaflet'
 import { getRouteStopsApi } from '@/api/common'
 import { calcEtaText, formatTime, STOP_TYPE_META } from '@/utils/format'
@@ -200,6 +200,7 @@ function initMap() {
 
   mapInstance = L.map(mapEl.value, {
     center: HIST_CAMPUS_CENTER,
+    zoomAnimation: false,
     zoom: 16,
     maxZoom: 19,
     minZoom: 11,
@@ -227,7 +228,7 @@ function initMap() {
 
     const eta = calcEtaText(props.departDate, props.departTime, stop.arriveOffsetMin)
     const tipHtml = stop.boardingTip
-      ? `<div style="margin-top:4px;color:#3D524E;font-size:12px;">${escapeHtml(stop.boardingTip)}</div>`
+      ? `<div style="margin-top:4px;color:#40506b;font-size:12px;">${escapeHtml(stop.boardingTip)}</div>`
       : ''
     const marker = L.marker(pt, { icon: buildMarkerIcon(stop, false) })
       .addTo(mapInstance)
@@ -238,8 +239,8 @@ function initMap() {
         className: 'stop-name-tooltip'
       })
       .bindPopup(
-        `<strong style="color:#11221F;">${stop.stopOrder}. ${escapeHtml(stop.stopName)}</strong>` +
-        `<div style="margin-top:2px;color:#134E4A;font-weight:600;">${escapeHtml(eta)}</div>` +
+        `<strong style="color:#13203a;">${stop.stopOrder}. ${escapeHtml(stop.stopName)}</strong>` +
+        `<div style="margin-top:2px;color:#215ef5;font-weight:600;">${escapeHtml(eta)}</div>` +
         tipHtml
       )
     marker.on('click', () => {
@@ -251,9 +252,9 @@ function initMap() {
 
   if (latLngs.length >= 2) {
     const roadPath = resolveRoutePolyline(routeInfo.value?.routeCode, latLngs)
-    // 白色衬底折线 + 深松墨绿主干线，严格贴合校内真实道路
+    // 白色衬底折线 + 蓝色主干线，严格贴合校内真实道路
     L.polyline(roadPath, { color: '#FFFFFF', weight: 9, opacity: 0.94, lineJoin: 'round', lineCap: 'round' }).addTo(mapInstance)
-    L.polyline(roadPath, { color: '#134E4A', weight: 5, opacity: 0.98, lineJoin: 'round', lineCap: 'round' }).addTo(mapInstance)
+    L.polyline(roadPath, { color: '#215ef5', weight: 5, opacity: 0.98, lineJoin: 'round', lineCap: 'round' }).addTo(mapInstance)
     mapInstance.fitBounds(L.latLngBounds(roadPath), { padding: [46, 46], maxZoom: 18 })
   } else if (latLngs.length === 1) {
     mapInstance.setView(latLngs[0], 17)
@@ -277,6 +278,8 @@ function focusStop(stop) {
     marker.openPopup()
   }
 }
+
+onBeforeUnmount(destroyMap)
 
 function destroyMap() {
   if (mapInstance) {
@@ -332,9 +335,9 @@ function destroyMap() {
   margin-left: auto;
   padding: 3px 10px;
   border-radius: var(--radius-pill);
-  background-color: var(--brand-pine-soft);
-  border: 1px solid var(--brand-pine-border);
-  color: var(--brand-pine);
+  background-color: var(--brand-blue-soft);
+  border: 1px solid var(--brand-blue-border);
+  color: var(--brand-blue);
   font-weight: 600;
 }
 
@@ -350,7 +353,7 @@ function destroyMap() {
   border: 1px solid var(--border-color);
   border-radius: var(--radius-md);
   overflow: hidden;
-  background-color: #E7ECE9;
+  background-color: #e9eef8;
   box-shadow: var(--shadow-xs);
 }
 
@@ -406,11 +409,11 @@ function destroyMap() {
 }
 
 .legend-dot.start {
-  background-color: #15803D;
+  background-color: #205bd8;
 }
 
 .legend-dot.waypoint {
-  background-color: #0F766E;
+  background-color: #385baf;
 }
 
 .legend-dot.end {
@@ -443,7 +446,7 @@ function destroyMap() {
   align-items: center;
   justify-content: space-between;
   padding: 12px 16px;
-  background-color: #F6F9F7;
+  background-color: #f6f9ff;
   border-bottom: 1px solid var(--border-color);
 }
 
@@ -456,8 +459,8 @@ function destroyMap() {
 .tl-count {
   font-size: 11.5px;
   font-weight: 600;
-  color: var(--brand-pine);
-  background-color: var(--brand-pine-soft);
+  color: var(--brand-blue);
+  background-color: var(--brand-blue-soft);
   padding: 1px 8px;
   border-radius: var(--radius-pill);
 }
@@ -492,8 +495,8 @@ function destroyMap() {
 }
 
 .timeline-item.active {
-  background-color: var(--brand-pine-soft);
-  border-color: var(--brand-pine-border);
+  background-color: var(--brand-blue-soft);
+  border-color: var(--brand-blue-border);
 }
 
 .tl-marker-col {
@@ -515,15 +518,15 @@ function destroyMap() {
   font-size: 11px;
   font-weight: 700;
   color: #FFFFFF;
-  box-shadow: 0 2px 6px rgba(17, 34, 31, 0.18);
+  box-shadow: 0 2px 6px rgba(19, 32, 58, 0.18);
 }
 
 .tl-dot.start {
-  background-color: #15803D;
+  background-color: #205bd8;
 }
 
 .tl-dot.waypoint {
-  background-color: #0F766E;
+  background-color: #385baf;
 }
 
 .tl-dot.end {
@@ -534,7 +537,7 @@ function destroyMap() {
   width: 3px;
   flex: 1;
   min-height: 18px;
-  background: linear-gradient(180deg, var(--brand-pine-border) 0%, #D3DFDA 100%);
+  background: linear-gradient(180deg, var(--brand-blue-border) 0%, #dce4ef 100%);
   border-radius: 999px;
   margin-top: 5px;
 }
@@ -568,7 +571,7 @@ function destroyMap() {
 .tl-time {
   font-size: 12.5px;
   font-weight: 600;
-  color: var(--brand-pine);
+  color: var(--brand-blue);
 }
 
 .tl-time.nextday {
