@@ -1,0 +1,36 @@
+backend/src/main/java/com/campusbus/ai/CampusToneFormatter.java
+  s_cff755417a4fad::t_ce45969b185ba3 82,102,104-106,133,135,138-139,143-147,155,159,161,166-170,174,180,186-187,192,194,197,200,202-203,211-214,219-221
+  s_cff755417a4fad::t_32565cd654095f 156-158
+  s_cff755417a4fad::t_1210a38dfb5e62 92-93,97,109,201
+backend/src/test/java/com/campusbus/AiTripAssistantTests.java
+  s_cff755417a4fad::t_32565cd654095f 215-219
+  s_cff755417a4fad::t_c42fb2744a128e 7,11,124-126,138,147,152,163-167,198-199,211-214,220-263,274
+backend/src/main/java/com/campusbus/mapper/ScheduleSeatMapper.java
+  s_cff755417a4fad::t_c2e009c7793966 15-16
+backend/src/main/java/com/campusbus/ai/AiTripIntent.java
+  s_cff755417a4fad::t_ce45969b185ba3 4,45-48
+  s_cff755417a4fad::t_d795ae4163da9b 49-50
+backend/src/main/java/com/campusbus/ai/TripPlannerService.java
+  s_cff755417a4fad::t_d9eca598d7d257 41,46,50,107-112,119,122-129,153-156,163,165-168,170-174,179,249-251,253,261-269,277,291,299,303,313,317,323,363,502
+  s_cff755417a4fad::t_7bcddc94649986 157-162,164,169,180,199-201,206-208,211-212,214-219,224-226,252,258-259,304,318,326,355,372,374,379,393,399,416,607-611,613
+backend/src/main/java/com/campusbus/ai/SeatRecommender.java
+  s_cff755417a4fad::t_c2e009c7793966 1-76
+backend/src/main/resources/mapper/ScheduleSeatMapper.xml
+  s_cff755417a4fad::t_c2e009c7793966 23-32
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.8.2",
+  "base_commit_sha": "f8c298bb1374b1f87b5ded457d83a63621907328",
+  "prompts": {},
+  "sessions": {
+    "s_cff755417a4fad": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2a307-2f9e-7510-a314-bb9dca875fde",
+        "model": "keygate-secondary/gpt-6.3-astra"
+      },
+      "human_author": "新愿 <wangleiyang.wly@digital-engine.com>"
+    }
+  }
+}
