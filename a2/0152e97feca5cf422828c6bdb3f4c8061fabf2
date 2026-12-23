@@ -1,0 +1,50 @@
+backend/src/main/java/com/campusbus/service/StatsService.java
+  s_cff755417a4fad::t_1210a38dfb5e62 38-39
+  s_cff755417a4fad::t_094404f102f3c1 30-31
+backend/src/main/java/com/campusbus/mapper/TicketOrderMapper.java
+  s_cff755417a4fad::t_094404f102f3c1 20
+backend/src/main/java/com/campusbus/config/GlobalExceptionHandler.java
+  s_cff755417a4fad::t_49305fb29176c8 10,107-110
+  s_cff755417a4fad::t_8b69013152e036 111-112
+backend/src/main/resources/mapper/ScheduleMapper.xml
+  s_cff755417a4fad::t_da697560ed1d63 110-123,125-129,134-137,144-145,147-151,158,162-164,168-169
+  s_cff755417a4fad::t_fdd915566b3b9f 27-31,40,47,217,222
+backend/src/main/java/com/campusbus/mapper/RouteMapper.java
+  s_cff755417a4fad::t_094404f102f3c1 25
+backend/src/test/java/com/campusbus/CampusBusIntegrationTests.java
+  s_cff755417a4fad::t_a111e2f901669e 11,25,30,32,36-38,66-87,102-130,174,177-178,196,204-205,216,220-223
+  s_cff755417a4fad::t_d847171cbb0afa 88-101
+backend/src/main/java/com/campusbus/service/RouteService.java
+  s_cff755417a4fad::t_094404f102f3c1 35-36
+backend/src/main/java/com/campusbus/service/OrderService.java
+  s_cff755417a4fad::t_094404f102f3c1 43-44,50-51
+  s_cff755417a4fad::t_49305fb29176c8 67,102,133-142,148-149,151-152,154-156,160
+backend/src/main/java/com/campusbus/service/ScheduleService.java
+  s_cff755417a4fad::t_49305fb29176c8 55
+  s_cff755417a4fad::t_094404f102f3c1 49-50,56-57
+backend/src/main/java/com/campusbus/mapper/StatsMapper.java
+  s_cff755417a4fad::t_094404f102f3c1 18,27
+系统分析.md
+  s_cff755417a4fad::t_fdd915566b3b9f 52,70,95,317
+backend/src/main/java/com/campusbus/common/PageResult.java
+  s_cff755417a4fad::t_d847171cbb0afa 4,33-39
+backend/src/main/java/com/campusbus/mapper/ScheduleMapper.java
+  s_cff755417a4fad::t_094404f102f3c1 24,35
+  s_cff755417a4fad::t_49305fb29176c8 19,40-41
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.8.2",
+  "base_commit_sha": "a20152e97feca5cf422828c6bdb3f4c8061fabf2",
+  "prompts": {},
+  "sessions": {
+    "s_cff755417a4fad": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2a307-2f9e-7510-a314-bb9dca875fde",
+        "model": "keygate-secondary/gpt-6.3-astra"
+      },
+      "human_author": "新愿 <wangleiyang.wly@digital-engine.com>"
+    }
+  }
+}
