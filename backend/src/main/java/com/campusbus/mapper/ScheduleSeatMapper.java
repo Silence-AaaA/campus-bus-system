@@ -12,6 +12,8 @@ public interface ScheduleSeatMapper {
 
     List<PassengerSeatVO> selectPassengerSeatsByScheduleId(@Param("scheduleId") Long scheduleId);
 
+    List<ScheduleSeat> selectSeatsForRecommendation(@Param("scheduleIds") List<Long> scheduleIds);
+
     List<AdminSeatVO> selectAdminSeatsByScheduleId(@Param("scheduleId") Long scheduleId);
 
     int lockSeatAtomic(@Param("seatId") Long seatId, @Param("scheduleId") Long scheduleId);

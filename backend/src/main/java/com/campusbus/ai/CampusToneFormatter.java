@@ -7,7 +7,6 @@ import java.math.BigDecimal;
 import java.time.Duration;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
-import java.time.LocalTime;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.List;
@@ -80,7 +79,7 @@ public final class CampusToneFormatter {
             if (rowHit) {
                 return "对应靠窗/过道暂缺，先挑了" + rowDesc + "的 " + seatNo + "（" + pos + "）";
             }
-            return "按你偏好的空座暂时被选完了，先留了最近的 " + seatNo + "（" + rowDesc + pos + "）";
+            return "符合偏好的座位暂时没有空位，推荐 " + seatNo + "（" + rowDesc + pos + "）";
         }
         return "优先推荐" + rowDesc + pos + " " + seatNo + "，上下车和视野都比较舒服";
     }
@@ -90,25 +89,24 @@ public final class CampusToneFormatter {
         LocalDateTime arriveDT = LocalDateTime.parse(leg.getArriveDateTime(), DT_PARSE);
         StringBuilder sb = new StringBuilder();
 
-        if (relaxedDate) {
-            sb.append(friendlyDate(leg.getDepartDate(), today)).append(' ');
+        if (relaxedDate || !boardDT.toLocalDate().equals(leg.getDepartDate())) {
+            sb.append(friendlyDate(boardDT.toLocalDate(), today)).append(' ');
         }
         sb.append(boardDT.format(HM_FMT)).append(" 从").append(leg.getOriginStopName())
                 .append("上车，按时刻表 ");
-        if (leg.isCrossNight()) {
-            sb.append("次日 ");
-        }
-        sb.append(arriveDT.format(HM_FMT)).append(" 到").append(leg.getDestStopName());
+        sb.append(tripTime(arriveDT, boardDT, today)).append(" 到").append(leg.getDestStopName());
 
         if (intent.getArriveBefore() != null) {
             LocalDateTime deadline = LocalDateTime.of(leg.getDepartDate(), intent.getArriveBefore());
             long buffer = Duration.between(arriveDT, deadline).toMinutes();
-            if (buffer >= 0) {
+            if (buffer > 0) {
                 sb.append("，比 ").append(intent.getArriveBefore().format(HM_FMT))
-                        .append(" 早到 ").append(buffer).append(" 分钟，时间宽裕");
+                        .append(" 早到 ").append(buffer).append(" 分钟");
+            } else if (buffer == 0) {
+                sb.append("，正好赶上，没有预留时间");
             } else {
                 sb.append("，会比 ").append(intent.getArriveBefore().format(HM_FMT))
-                        .append(" 晚约 ").append(-buffer).append(" 分钟");
+                        .append(" 晚约 ").append(friendlyWait((int) -buffer));
             }
         } else {
             sb.append("，车程约 ").append(leg.getRideDurationMin()).append(" 分钟");
@@ -132,76 +130,77 @@ public final class CampusToneFormatter {
         LocalDateTime a2 = LocalDateTime.parse(leg2.getArriveDateTime(), DT_PARSE);
 
         StringBuilder sb = new StringBuilder();
-        sb.append(friendlyDate(leg1.getDepartDate(), today)).append(' ')
+        sb.append(friendlyDate(b1.toLocalDate(), today)).append(' ')
                 .append(b1.format(HM_FMT)).append(" 乘 ").append(leg1.getRouteCode())
-                .append("（").append(a1.format(HM_FMT)).append(" 到").append(opt.getTransferStopName()).append("）")
+                .append("（").append(tripTime(a1, b1, today)).append(" 到").append(opt.getTransferStopName()).append("）")
                 .append("，同站等约 ").append(friendlyWait(opt.getTransferWaitMin() == null ? 0 : opt.getTransferWaitMin()))
                 .append(" 后转 ").append(leg2.getRouteCode())
-                .append("（").append(b2.format(HM_FMT)).append(" 发车，")
-                .append(a2.format(HM_FMT)).append(" 到").append(leg2.getDestStopName()).append("）");
+                .append("（").append(tripTime(b2, b1, today)).append(" 上车，")
+                .append(tripTime(a2, b1, today)).append(" 到").append(leg2.getDestStopName()).append("）");
         return sb.toString();
+    }
+
+    private static String tripTime(LocalDateTime time, LocalDateTime start, LocalDate today) {
+        String date = time.toLocalDate().equals(start.toLocalDate()) ? "" : friendlyDate(time.toLocalDate(), today) + " ";
+        return date + time.format(HM_FMT);
     }
 
     public static String buildMainReply(AiTripIntent intent,
                                         List<AiTripOptionVO> options,
                                         LocalDate today,
-                                        boolean assumedOrigin,
-                                        boolean assumedDest,
-                                        boolean relaxedDate,
-                                        boolean relaxedTime,
-                                        boolean usedWalkFallback,
-                                        boolean usedTransfer,
-                                        boolean priceFallback,
                                         String unavailableHint) {
         AiTripOptionVO top = options.get(0);
         StringBuilder sb = new StringBuilder();
 
-        if (usedTransfer) {
-            sb.append("从").append(intent.getOriginStopName()).append("到").append(intent.getDestStopName())
-                    .append("暂时没有直达线，不过可以在").append(top.getTransferStopName())
-                    .append("换乘一次。");
+        if ("TRANSFER".equals(top.getType())) {
+            if (intent.isPreferFree() && top.getTotalPrice().signum() > 0) {
+                sb.append("没有符合条件的免费方案，换乘共需 ").append(friendlyMoney(top.getTotalPrice())).append("：");
+            }
+            sb.append(top.getReason()).append("。两程需分别订票。");
             if (top.getTransferWaitMin() != null && top.getTransferWaitMin() > 180) {
-                sb.append("衔接等待较长（约 ").append(friendlyWait(top.getTransferWaitMin())).append("），供你参考。");
-            } else {
-                sb.append("下方已按两程排好，点开可分程依次预订。");
+                sb.append("换乘等待较长，请确认时间是否合适。");
             }
             return sb.toString();
         }
 
-        if (usedWalkFallback && top.getWalkNote() != null) {
+        AiTripLegVO leg = top.getLegs().get(0);
+        LocalDateTime boardDT = LocalDateTime.parse(leg.getBoardDateTime(), DT_PARSE);
+        LocalDateTime arriveDT = LocalDateTime.parse(leg.getArriveDateTime(), DT_PARSE);
+        boolean relaxedDate = intent.isDateSpecified() && !leg.getDepartDate().equals(intent.getDepartDate());
+        if (top.getWalkNote() != null) {
             sb.append("没有找到直接匹配的站点班次，但帮你找到了邻近站方案：").append(top.getWalkNote()).append("。");
-            sb.append("最合适的一班是 ").append(shortLegSummary(top.getLegs().get(0), today)).append("。");
-            return sb.toString();
         }
 
-        if (relaxedDate && intent.getDepartDate() != null) {
+        if (relaxedDate) {
             sb.append(friendlyDate(intent.getDepartDate(), today)).append("暂时没有符合条件的可订班次");
             if (unavailableHint != null && !unavailableHint.isBlank()) {
                 sb.append("（").append(unavailableHint).append("）");
             }
             sb.append("，先帮你看了最近能订的：");
-        } else if (relaxedTime) {
+        } else if (!intent.matchesTime(leg.getDepartDate(), boardDT, arriveDT)) {
             sb.append("你指定的时间段内没找到完全匹配的班次");
             if (unavailableHint != null && !unavailableHint.isBlank()) {
                 sb.append("（").append(unavailableHint).append("）");
             }
             sb.append("，放宽时段后最接近的是这班：");
-        } else if (priceFallback) {
-            sb.append("这趟线目前没有 0 元免费班次，帮你挑了最近可订的：");
+        } else if (intent.isPreferFree() && leg.getPrice().signum() > 0) {
+            sb.append("没有符合条件的免费班次，付费备选是：");
         } else {
             sb.append("帮你挑好了：");
         }
 
-        AiTripLegVO leg = top.getLegs().get(0);
-        sb.append(shortLegSummary(leg, today));
+        sb.append(shortLegSummary(leg, boardDT, arriveDT, today));
 
-        if (intent.getArriveBefore() != null && !relaxedTime && !relaxedDate) {
-            LocalDateTime arriveDT = LocalDateTime.parse(leg.getArriveDateTime(), DT_PARSE);
+        if (intent.getArriveBefore() != null && !relaxedDate) {
             LocalDateTime deadline = LocalDateTime.of(leg.getDepartDate(), intent.getArriveBefore());
             long buffer = Duration.between(arriveDT, deadline).toMinutes();
-            if (buffer >= 0) {
+            if (buffer > 0) {
                 sb.append("，赶 ").append(intent.getArriveBefore().format(HM_FMT))
                         .append(" 还有 ").append(buffer).append(" 分钟缓冲");
+            } else if (buffer < 0) {
+                sb.append("，比你要求的时间晚 ").append(friendlyWait((int) -buffer));
+            } else {
+                sb.append("，正好赶上，没有预留时间");
             }
         }
         if (leg.getRecommendedSeat() != null) {
@@ -209,24 +208,17 @@ public final class CampusToneFormatter {
         }
         sb.append("。");
 
-        if (assumedOrigin) {
-            sb.append("你没说上车站，这里先按").append(leg.getOriginStopName()).append("发车算的；");
-        } else if (assumedDest) {
-            sb.append("你没说下车站，这里先按到").append(leg.getDestStopName()).append("算的；");
-        }
-        if (options.size() > 1) {
-            sb.append("另外还列了 ").append(options.size() - 1).append(" 个备选方案，点卡片可在左侧地图联动预览。");
-        } else {
-            sb.append("点卡片可在左侧地图高亮路线，确认没问题就能直接订。");
+        if (intent.getOriginStopName() == null) {
+            sb.append("你没说上车站，这里先按").append(leg.getOriginStopName()).append("上车算的。");
+        } else if (intent.getDestStopName() == null) {
+            sb.append("你没说下车站，这里先按到").append(leg.getDestStopName()).append("算的。");
         }
         return sb.toString();
     }
 
-    private static String shortLegSummary(AiTripLegVO leg, LocalDate today) {
-        LocalDateTime boardDT = LocalDateTime.parse(leg.getBoardDateTime(), DT_PARSE);
-        LocalDateTime arriveDT = LocalDateTime.parse(leg.getArriveDateTime(), DT_PARSE);
-        String arrivePart = (leg.isCrossNight() ? "次日 " : "") + arriveDT.format(HM_FMT);
-        return friendlyDate(leg.getDepartDate(), today) + " "
+    private static String shortLegSummary(AiTripLegVO leg, LocalDateTime boardDT, LocalDateTime arriveDT, LocalDate today) {
+        String arrivePart = tripTime(arriveDT, boardDT, today);
+        return friendlyDate(boardDT.toLocalDate(), today) + " "
                 + boardDT.format(HM_FMT) + " "
                 + leg.getRouteCode() + "（" + leg.getOriginStopName() + " → " + leg.getDestStopName()
                 + "，预计 " + arrivePart + " 到，"

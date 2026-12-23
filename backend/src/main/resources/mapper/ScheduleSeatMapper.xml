@@ -20,6 +20,16 @@
         ORDER BY seat_row ASC, seat_col ASC
     </select>
 
+    <select id="selectSeatsForRecommendation" resultType="com.campusbus.entity.ScheduleSeat">
+        SELECT schedule_id, id, seat_no, seat_row, seat_col, seat_status
+        FROM schedule_seat
+        WHERE is_deleted = 0 AND schedule_id IN
+        <foreach collection="scheduleIds" item="scheduleId" open="(" separator="," close=")">
+            #{scheduleId}
+        </foreach>
+        ORDER BY schedule_id, seat_row, seat_col
+    </select>
+
     <!-- 管理端实时座位图：显式列字段，严禁 password_hash；仅关联有效占位订单防历史退票重复行 -->
     <select id="selectAdminSeatsByScheduleId" resultType="com.campusbus.vo.AdminSeatVO">
         SELECT ss.id,

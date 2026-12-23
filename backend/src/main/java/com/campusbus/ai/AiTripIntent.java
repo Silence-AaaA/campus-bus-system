@@ -1,6 +1,7 @@
 package com.campusbus.ai;
 
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.time.LocalTime;
 import java.util.ArrayList;
 import java.util.LinkedHashSet;
@@ -39,6 +40,12 @@ public class AiTripIntent {
 
     public boolean hasTimeConstraint() {
         return departAfter != null || departBefore != null || arriveBefore != null;
+    }
+
+    boolean matchesTime(LocalDate tripDate, LocalDateTime boarding, LocalDateTime arrival) {
+        return (departAfter == null || !boarding.isBefore(tripDate.atTime(departAfter)))
+                && (departBefore == null || !boarding.isAfter(tripDate.atTime(departBefore)))
+                && (arriveBefore == null || !arrival.isAfter(tripDate.atTime(arriveBefore)));
     }
 
     public void copyEndpointsFrom(AiTripIntent prev) {

@@ -4,14 +4,15 @@ import com.campusbus.ai.AiIntentClient;
 import com.campusbus.ai.AiTripIntent;
 import com.campusbus.ai.CampusStopLexicon;
 import com.campusbus.ai.LocalRuleIntentParser;
+import com.campusbus.ai.SeatRecommender;
 import com.campusbus.ai.TripPlannerService;
 import com.campusbus.config.AiProperties;
 import com.campusbus.dto.AiPlanRequest;
+import com.campusbus.entity.ScheduleSeat;
 import com.campusbus.mapper.RouteMapper;
 import com.campusbus.mapper.ScheduleMapper;
 import com.campusbus.mapper.ScheduleSeatMapper;
 import com.campusbus.vo.AiPlanResponseVO;
-import com.campusbus.vo.PassengerSeatVO;
 import com.campusbus.vo.RouteStopVO;
 import com.campusbus.vo.RouteWithStopsVO;
 import com.campusbus.vo.ScheduleVO;
@@ -120,8 +121,9 @@ class AiTripAssistantTests {
         return s;
     }
 
-    private PassengerSeatVO seat(Long id, String no, int row, String col, String status) {
-        PassengerSeatVO s = new PassengerSeatVO();
+    private ScheduleSeat seat(Long scheduleId, Long id, String no, int row, String col, String status) {
+        ScheduleSeat s = new ScheduleSeat();
+        s.setScheduleId(scheduleId);
         s.setId(id);
         s.setSeatNo(no);
         s.setSeatRow(row);
@@ -133,7 +135,7 @@ class AiTripAssistantTests {
     private TripPlannerService createService(LocalDateTime now,
                                              List<RouteWithStopsVO> routes,
                                              List<ScheduleVO> schedules,
-                                             List<PassengerSeatVO> seatsForAll) {
+                                             List<ScheduleSeat> seatsForAll) {
         RouteMapper routeMapper = mock(RouteMapper.class);
         ScheduleMapper scheduleMapper = mock(ScheduleMapper.class);
         ScheduleSeatMapper seatMapper = mock(ScheduleSeatMapper.class);
@@ -142,12 +144,12 @@ class AiTripAssistantTests {
         when(routeMapper.selectEnabledRoutesWithStops()).thenReturn(routes);
         when(scheduleMapper.selectPassengerCandidatesForAi(eq(100L), any(LocalDate.class), any(LocalDate.class)))
                 .thenReturn(schedules);
-        when(seatMapper.selectPassengerSeatsByScheduleId(any(Long.class))).thenReturn(seatsForAll);
+        when(seatMapper.selectSeatsForRecommendation(any())).thenReturn(seatsForAll);
 
         AiProperties props = new AiProperties();
         props.setEnabled(false); // 默认走本地规则
         AiIntentClient client = new AiIntentClient(props, new LocalRuleIntentParser(), new ObjectMapper());
-        return new TripPlannerService(client, routeMapper, scheduleMapper, seatMapper);
+        return new TripPlannerService(client, routeMapper, scheduleMapper, new SeatRecommender(seatMapper));
     }
 
     @Test
@@ -158,11 +160,11 @@ class AiTripAssistantTests {
                 schedule(1L, 1L, "R001", tomorrow, LocalTime.of(8, 0), new BigDecimal("1.00"), 18, true, false, false),
                 schedule(2L, 1L, "R001", tomorrow, LocalTime.of(14, 0), new BigDecimal("1.00"), 20, true, false, false)
         );
-        List<PassengerSeatVO> seats = List.of(
-                seat(101L, "01A", 1, "A", "LOCKED"),
-                seat(102L, "01B", 1, "B", "AVAILABLE"),
-                seat(103L, "01D", 1, "D", "AVAILABLE"),
-                seat(104L, "02A", 2, "A", "AVAILABLE")
+        List<ScheduleSeat> seats = List.of(
+                seat(1L, 101L, "01A", 1, "A", "LOCKED"),
+                seat(1L, 102L, "01B", 1, "B", "AVAILABLE"),
+                seat(1L, 103L, "01D", 1, "D", "AVAILABLE"),
+                seat(1L, 104L, "02A", 2, "A", "AVAILABLE")
         );
 
         TripPlannerService service = createService(now, buildSampleRoutes(), schedules, seats);
@@ -193,7 +195,8 @@ class AiTripAssistantTests {
                 // R002 09:10 弘德楼 -> 09:14 食品学院 -> 09:18 综合训练馆（衔接等 8 分钟）
                 schedule(6L, 2L, "R002", tomorrow, LocalTime.of(9, 10), new BigDecimal("1.00"), 15, true, false, false)
         );
-        List<PassengerSeatVO> seats = List.of(seat(201L, "01A", 1, "A", "AVAILABLE"));
+        List<ScheduleSeat> seats = List.of(seat(5L, 201L, "01A", 1, "A", "AVAILABLE"),
+                seat(6L, 302L, "01B", 1, "B", "AVAILABLE"));
 
         TripPlannerService service = createService(now, buildSampleRoutes(), schedules, seats);
         AiPlanRequest req = new AiPlanRequest();
@@ -205,6 +208,59 @@ class AiTripAssistantTests {
         assertEquals("西校区食品学院", res.getOptions().get(0).getTransferStopName());
         assertEquals(8, res.getOptions().get(0).getTransferWaitMin());
         assertEquals(2, res.getOptions().get(0).getLegs().size());
+        assertEquals(201L, res.getOptions().get(0).getLegs().get(0).getRecommendedSeat().getId());
+        assertEquals(302L, res.getOptions().get(0).getLegs().get(1).getRecommendedSeat().getId());
+        assertTrue(res.getReplyText().contains("09:18"));
+
+        req.setMessage("明天从明德苑去综合训练馆，有没有免费的？");
+        AiPlanResponseVO paid = service.plan(100L, req);
+        assertTrue(paid.getOptions().get(0).getTags().contains("付费备选"));
+        assertTrue(paid.getReplyText().contains("¥1"));
+
+        req.setMessage("明天从明德苑去综合训练馆，9:15前到");
+        AiPlanResponseVO late = service.plan(100L, req);
+        assertEquals("09:15", late.getIntent().getArriveBefore());
+        assertTrue(late.getOptions().stream().noneMatch(option -> "TRANSFER".equals(option.getType())));
+    }
+
+    @Test
+    void testOnTimeTransferBeatsLateDirectRoute() {
+        LocalDateTime now = LocalDateTime.of(2026, 12, 22, 8, 0);
+        LocalDate tomorrow = now.toLocalDate().plusDays(1);
+        var routes = buildSampleRoutes();
+        routes.get(0).setStops(List.of(routes.get(2).getStops().get(0), routes.get(1).getStops().get(2)));
+        var schedules = List.of(
+                schedule(1L, 1L, "R001", tomorrow, LocalTime.of(10, 0), BigDecimal.ONE, 18, true, false, false),
+                schedule(5L, 3L, "R003", tomorrow, LocalTime.of(9, 0), BigDecimal.ZERO, 19, true, false, false),
+                schedule(6L, 2L, "R002", tomorrow, LocalTime.of(9, 10), BigDecimal.ONE, 15, true, false, false));
+        TripPlannerService service = createService(now, routes, schedules, List.of());
+        AiPlanRequest request = new AiPlanRequest();
+        request.setMessage("明天从明德苑去综合训练馆，9:20前到");
+        var result = service.plan(100L, request);
+        assertEquals("TRANSFER", result.getOptions().get(0).getType());
+        assertTrue(result.getReplyText().contains("09:18"));
+
+        request.setMessage("明天从明德苑去综合训练馆，9:15前到");
+        var late = service.plan(100L, request);
+        assertEquals("ALTERNATIVE", late.getStatus());
+        assertTrue(late.getReplyText().contains("晚 53 分钟"));
+    }
+
+    @Test
+    void testNextDayConnectionCannotMeetFirstDayDeadline() {
+        LocalDateTime now = LocalDateTime.of(2026, 12, 22, 8, 0);
+        LocalDate tomorrow = now.toLocalDate().plusDays(1);
+        var schedules = List.of(
+                schedule(5L, 3L, "R003", tomorrow, LocalTime.of(23, 30), BigDecimal.ZERO, 19, true, false, false),
+                schedule(6L, 2L, "R002", tomorrow.plusDays(1), LocalTime.of(0, 10), BigDecimal.ONE, 15, true, false, false));
+        TripPlannerService service = createService(now, buildSampleRoutes(), schedules, List.of());
+        AiPlanRequest request = new AiPlanRequest();
+        request.setMessage("明天从明德苑去综合训练馆");
+        assertTrue(service.plan(100L, request).getReplyText().contains("后天 00:18"));
+        request.setMessage("明天从明德苑去综合训练馆，23:55前到");
+        var result = service.plan(100L, request);
+        assertEquals("23:55", result.getIntent().getArriveBefore());
+        assertTrue(result.getOptions().stream().noneMatch(option -> "TRANSFER".equals(option.getType())));
     }
 
     @Test
@@ -215,7 +271,7 @@ class AiTripAssistantTests {
         List<ScheduleVO> schedules = List.of(
                 schedule(1L, 1L, "R001", tomorrow, LocalTime.of(8, 0), new BigDecimal("1.00"), 18, true, false, false)
         );
-        List<PassengerSeatVO> seats = List.of(seat(201L, "01A", 1, "A", "AVAILABLE"));
+        List<ScheduleSeat> seats = List.of(seat(1L, 201L, "01A", 1, "A", "AVAILABLE"));
 
         TripPlannerService service = createService(now, buildSampleRoutes(), schedules, seats);
         AiPlanRequest req = new AiPlanRequest();
