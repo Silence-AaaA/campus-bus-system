@@ -80,6 +80,60 @@ INSERT INTO schedule (id, route_id, bus_plate, depart_date, depart_time, price, 
 -- 0 订单班次（供管理端软删重排演示）
 (9, 3, '豫G·C3002', DATE_ADD(CURDATE(), INTERVAL 3 DAY), '11:00:00', 0.00, 20, 20, 'OPEN');
 
+-- 5.1 补充未来一周常规动态排班（CURDATE() ~ CURDATE()+6，基于运行当天自动生成）
+-- 说明：仅排布在 3 条已启用线路上，显式跳过与上方 1~9 号演示班次重合的槽位，避免唯一键冲突与早八演示断言干扰
+INSERT INTO schedule (route_id, bus_plate, depart_date, depart_time, price, total_seats, remaining_seats, status)
+VALUES
+-- 当天（CURDATE()）日间与晚间常规班次（避开 id=6 的 00:10 截止演示班次）
+(1, '豫G·C1011', CURDATE(), '11:30:00', 1.00, 32, 32, 'OPEN'),
+(1, '豫G·C1012', CURDATE(), '14:00:00', 1.00, 40, 40, 'OPEN'),
+(1, '豫G·C1013', CURDATE(), '17:30:00', 1.00, 44, 44, 'OPEN'),
+(1, '豫G·C1014', CURDATE(), '20:30:00', 1.00, 32, 32, 'OPEN'),
+(2, '豫G·C2011', CURDATE(), '12:10:00', 1.00, 32, 32, 'OPEN'),
+(2, '豫G·C2012', CURDATE(), '16:00:00', 1.00, 40, 40, 'OPEN'),
+(2, '豫G·C2013', CURDATE(), '18:10:00', 1.00, 44, 44, 'OPEN'),
+(2, '豫G·C2014', CURDATE(), '21:00:00', 1.00, 20, 20, 'OPEN'),
+(3, '豫G·C3011', CURDATE(), '13:30:00', 0.00, 20, 20, 'OPEN'),
+(3, '豫G·C3012', CURDATE(), '19:00:00', 0.00, 32, 32, 'OPEN');
+
+INSERT INTO schedule (route_id, bus_plate, depart_date, depart_time, price, total_seats, remaining_seats, status)
+WITH RECURSIVE days(d) AS (
+    SELECT 1
+    UNION ALL
+    SELECT d + 1 FROM days WHERE d < 6
+)
+SELECT
+    tpl.route_id,
+    tpl.bus_plate,
+    DATE_ADD(CURDATE(), INTERVAL days.d DAY) AS depart_date,
+    tpl.depart_time,
+    tpl.price,
+    tpl.total_seats,
+    tpl.total_seats AS remaining_seats,
+    'OPEN' AS status
+FROM days
+CROSS JOIN (
+    -- R001 西校区西南门 -> 东校区弘德楼（1.00 元）
+    SELECT 1 AS route_id, '豫G·C1001' AS bus_plate, TIME('08:00:00') AS depart_time, 1.00 AS price, 40 AS total_seats
+    UNION ALL SELECT 1, '豫G·C1002', TIME('10:30:00'), 1.00, 32
+    UNION ALL SELECT 1, '豫G·C1004', TIME('14:00:00'), 1.00, 40
+    UNION ALL SELECT 1, '豫G·C1005', TIME('17:30:00'), 1.00, 44
+    UNION ALL SELECT 1, '豫G·C1007', TIME('20:30:00'), 1.00, 32
+    -- R002 东校区弘德楼 -> 西校区西南门（1.00 元）
+    UNION ALL SELECT 2, '豫G·C2001', TIME('08:30:00'), 1.00, 40
+    UNION ALL SELECT 2, '豫G·C2004', TIME('12:00:00'), 1.00, 32
+    UNION ALL SELECT 2, '豫G·C2005', TIME('16:00:00'), 1.00, 40
+    UNION ALL SELECT 2, '豫G·C2006', TIME('18:10:00'), 1.00, 44
+    UNION ALL SELECT 2, '豫G·C2007', TIME('21:00:00'), 1.00, 20
+    -- R003 东校区明德苑 -> 西校区校医院（0.00 元免费）
+    UNION ALL SELECT 3, '豫G·C3001', TIME('09:00:00'), 0.00, 20
+    UNION ALL SELECT 3, '豫G·C3003', TIME('13:30:00'), 0.00, 32
+    UNION ALL SELECT 3, '豫G·C3004', TIME('19:00:00'), 0.00, 20
+) tpl
+WHERE NOT (days.d = 1 AND tpl.route_id = 1 AND tpl.depart_time IN (TIME('08:00:00'), TIME('14:00:00')))
+  AND NOT (days.d = 2 AND tpl.route_id = 3 AND tpl.depart_time = TIME('09:00:00'))
+ORDER BY days.d, tpl.route_id, tpl.depart_time;
+
 -- 6. 自动生成全部班次的 2+2 座位（01A-01D ...）
 INSERT INTO schedule_seat (schedule_id, seat_no, seat_row, seat_col, seat_status)
 WITH RECURSIVE seq(n) AS (

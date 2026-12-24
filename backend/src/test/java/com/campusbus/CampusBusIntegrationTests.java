@@ -75,12 +75,16 @@ class CampusBusIntegrationTests {
         assertTrue(all.getList().stream().anyMatch(row -> row.getId() == 6L && row.getIsCutoff()));
         assertTrue(all.getList().stream().anyMatch(row -> row.getId() == 1L && row.getAlreadyBooked()));
         var bookable = all.getList().stream().filter(ScheduleVO::getCanBook).map(ScheduleVO::getId).toList();
-        assertEquals(List.of(2L, 3L), bookable);
+        assertTrue(bookable.containsAll(List.of(2L, 3L)));
+        assertFalse(bookable.contains(1L));
+        assertFalse(bookable.contains(6L));
         var secondPage = scheduleService.pagePassengerSchedules(1L, null, true, 1L, 2, 1);
         assertEquals(bookable.size(), secondPage.getTotal());
         assertEquals(bookable.get(1), secondPage.getList().get(0).getId());
         var otherPassenger = scheduleService.pagePassengerSchedules(1L, null, true, 4L, 1, 100);
-        assertEquals(List.of(1L, 2L, 3L), otherPassenger.getList().stream().map(ScheduleVO::getId).toList());
+        var otherIds = otherPassenger.getList().stream().map(ScheduleVO::getId).toList();
+        assertTrue(otherIds.containsAll(List.of(1L, 2L, 3L)));
+        assertFalse(otherIds.contains(6L));
         assertTrue(scheduleMapper.selectPassengerScheduleDetail(2L, 3L).getCanBook());
     }
 
@@ -233,8 +237,8 @@ class CampusBusIntegrationTests {
     @Transactional
     void testStatsNoRowMultiplication() {
         StatsSummaryVO summary = statsService.getSummary(null, null);
-        List<ScheduleStatsVO> bySchedule = statsService.pageBySchedule(null, null, null, 1, 50).getList();
-        List<RouteStatsVO> byRoute = statsService.pageByRoute(null, null, 1, 50).getList();
+        List<ScheduleStatsVO> bySchedule = statsService.pageBySchedule(null, null, null, 1, 100).getList();
+        List<RouteStatsVO> byRoute = statsService.pageByRoute(null, null, 1, 100).getList();
 
         long sumSchedValid = bySchedule.stream().mapToLong(ScheduleStatsVO::getValidTickets).sum();
         long sumRouteValid = byRoute.stream().mapToLong(RouteStatsVO::getValidTickets).sum();
