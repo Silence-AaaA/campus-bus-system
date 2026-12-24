@@ -1,0 +1,190 @@
+backend/src/test/java/com/campusbus/AiTripAssistantTests.java
+  s_69bdc1fda1501e::t_b85ab85744c785 473-481,497,504-508
+  s_c9aeca999b7f4b::t_dd650450593b6c 350-372
+  s_69bdc1fda1501e::t_f13bc29824ebbe 459-472
+  s_c9aeca999b7f4b::t_091054213baa00 307-349,373-388
+  s_69bdc1fda1501e::t_42bd58989bfa8a 306,389-398,402-458,482-496,498-503,509-510
+  s_69bdc1fda1501e::t_136927f5b81bd1 399-401
+backend/src/main/java/com/campusbus/ai/LocalRuleIntentParser.java
+  s_c9aeca999b7f4b::t_32c50fcb7b62f6 35-36,108,236,242,249,271,283,347-351,392
+  s_69bdc1fda1501e::t_f13bc29824ebbe 30,114-115
+  s_69bdc1fda1501e::t_b3b27d3b87a12a 26-27,91-92,387-388
+  s_69bdc1fda1501e::t_eff3492690d778 181-182,390,393
+backend/src/main/java/com/campusbus/ai/TripPlannerService.java
+  s_69bdc1fda1501e::t_fde686144b763f 54-66,80,131-136,432,444,611
+  s_69bdc1fda1501e::t_731aa60e11da2a 175-176,326-332,338-342,344
+  s_69bdc1fda1501e::t_136927f5b81bd1 172-174,177-180,343
+  s_c9aeca999b7f4b::t_59ccfaa3761c0e 73
+  s_c9aeca999b7f4b::t_dd650450593b6c 85,89,150,152-157
+backend/src/main/java/com/campusbus/ai/AiIntentClient.java
+  s_69bdc1fda1501e::t_b3b27d3b87a12a 67-71,75-78,89,97
+  s_c9aeca999b7f4b::t_dd650450593b6c 79,81-85
+  s_c9aeca999b7f4b::t_22c2f4495a1978 5,23,46,64-66,86-88,90-94,96,98-100,102-122,124,129,144-154,228,230-231,238,283-285,298-300
+  s_69bdc1fda1501e::t_f13bc29824ebbe 72-74,80
+backend/src/main/resources/application.yml
+  s_f85e738e6071d5::t_5f045382554862 10-11,41
+frontend/src/components/AiTripAssistant.vue
+  s_69bdc1fda1501e::t_fde686144b763f 29,78,112,300
+  s_c9aeca999b7f4b::t_c90f41dbdc8a96 3,7,9-15,17-28,30,32,66,74,79,83-92,95,100-104,111,113-117,119-121,125-126,128-130,134-143,145,154,158-161,163-175
+  s_69bdc1fda1501e::t_fb577d452fc122 94
+  s_c9aeca999b7f4b::t_4fd0f0432e5957 118,144,157,162,261,273-276,288-289,324
+  s_c9aeca999b7f4b::t_55ee74340f0c54 192,206,208,210-225,249-250,252,258,264-266,285,291-295,303-312,318,321
+  s_69bdc1fda1501e::t_731aa60e11da2a 36
+  s_c9aeca999b7f4b::t_5c967a38ad6468 286,335-346,348-352,354-355,361-364,376,378,384-397
+frontend/src/utils/campusRoutes.js
+  s_c9aeca999b7f4b::t_1e6f378a77c9df 1,3,6-74,76-81,83-86,88-90
+  s_c9aeca999b7f4b::t_f8649578f430c8 2,4-5,75,82,87
+backend/src/main/java/com/campusbus/ai/CampusNetworkQuery.java
+  s_69bdc1fda1501e::t_14d8a84d72d320 17,21,23-24,31,62-72,94-95,97-105,113,117-118,128-130,141
+  s_69bdc1fda1501e::t_8b381d720f7a87 18,20,22,46,48-50,73-85,89-93,96,119-122,125
+  s_69bdc1fda1501e::t_eff3492690d778 131-138
+  s_69bdc1fda1501e::t_2ecf08fc165622 1-16,19,25-30,32-45,47,51-61,86-88,106-112,114-116,123-124,126-127,139-140,142-179
+frontend/src/utils/campusPlaces.js
+  s_c9aeca999b7f4b::t_eb783438536798 1-50
+backend/src/main/java/com/campusbus/vo/AiPlanResponseVO.java
+  s_69bdc1fda1501e::t_fde686144b763f 18
+backend/src/main/java/com/campusbus/ai/CampusToneFormatter.java
+  s_69bdc1fda1501e::t_136927f5b81bd1 165-169
+  s_c9aeca999b7f4b::t_65633749a1f2b4 55,62,64,75-76,79,91,101,103-104,129-130,132-133,151,172-174,178,180,191,193,195,200-201,204,206,214-216
+  s_69bdc1fda1501e::t_fde686144b763f 22,154
+  s_c9aeca999b7f4b::t_36d185a992efb9 131,181-182,199
+frontend/src/components/CampusFinder.vue
+  s_c9aeca999b7f4b::t_ad63a6c75e6f8b 3
+  s_c9aeca999b7f4b::t_488c18aba162ae 2,4-10,34
+  s_c9aeca999b7f4b::t_8a3bf83b73072f 1,11-33,35-38
+frontend/src/stores/auth.js
+  s_c9aeca999b7f4b::t_4fd0f0432e5957 4,35,53
+backend/application-local.example.yml
+  s_75b514f34a3fc5::t_74b8676b2eaa5f 10-16
+  s_75b514f34a3fc5::t_b308ad61a8d43d 7-9
+backend/src/main/java/com/campusbus/dto/AiPlanRequest.java
+  s_69bdc1fda1501e::t_fde686144b763f 23,25-26
+  s_c9aeca999b7f4b::t_59ccfaa3761c0e 3,22,24,27-28
+frontend/src/views/passenger/ScheduleHallView.vue
+  s_c9aeca999b7f4b::t_026fbaa9c04e6c 146,237
+  s_03cffac2e83e0d::t_5c475b41b378b1 98,180,183
+  s_03cffac2e83e0d::t_9d28ada6d97aa4 32,95-96,186,189,193
+  s_c9aeca999b7f4b::t_d921d4bb350e02 227,238
+README.md
+  s_f85e738e6071d5::t_5f045382554862 60-62
+  s_f85e738e6071d5::t_017bbb17c7eebf 58-59
+  s_f85e738e6071d5::t_355f97b047f9e6 63-64
+frontend/src/components/RouteMapModal.vue
+  s_c9aeca999b7f4b::t_488c18aba162ae 104,228,246
+  s_c9aeca999b7f4b::t_da719f2042dd64 34,41,43-44,46,57,83-84,103,105,119,125,193,215-216,218,227,233,238,259,266-275,431-433,602-604,607
+frontend/src/utils/tripSession.js
+  s_c9aeca999b7f4b::t_5c10e726240d58 1-5,7-11,13,15-18,28
+  s_c9aeca999b7f4b::t_4fd0f0432e5957 6,12,14,19-27
+frontend/src/views/admin/RouteManageView.vue
+  s_c9aeca999b7f4b::t_da719f2042dd64 262-263,493,522-523,527-531,536,551-552,559
+frontend/src/utils/mapTiles.js
+  s_c9aeca999b7f4b::t_488c18aba162ae 24-27,35-39,41-43,45-49,51-52,55-56
+  s_c9aeca999b7f4b::t_ad63a6c75e6f8b 5,44,50,54,57-66,70-71
+  s_c9aeca999b7f4b::t_8a3bf83b73072f 2,9,11,20,29-34,40,67-69,72,75-77,80-96,99-113,115-116
+backend/src/main/java/com/campusbus/ai/CampusStopLexicon.java
+  s_69bdc1fda1501e::t_eff3492690d778 173-175,178
+frontend/src/components/TripMap.vue
+  s_c9aeca999b7f4b::t_026fbaa9c04e6c 35,113-115,148-149,203,211
+  s_03cffac2e83e0d::t_35ceac8ff19d5c 62,151,155-156
+  s_c9aeca999b7f4b::t_ad63a6c75e6f8b 120
+  s_c9aeca999b7f4b::t_1b1d8ebc0f0dbb 10,12,16,20,27-30,55,57,72-81,87,93,97,102-107,111,119,126,129-131,133-136,139,141,150,152,167,204-208
+  s_c9aeca999b7f4b::t_488c18aba162ae 56,145
+backend/src/main/java/com/campusbus/ai/AiTripIntent.java
+  s_69bdc1fda1501e::t_b3b27d3b87a12a 61-68
+  s_c9aeca999b7f4b::t_59ccfaa3761c0e 120-121,123-130
+frontend/src/api/http.js
+  s_c9aeca999b7f4b::t_4fd0f0432e5957 3,34
+frontend/src/styles/global.css
+  s_c9aeca999b7f4b::t_87a53900b52238 524-526,539-542
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.8.2",
+  "base_commit_sha": "da92ac4b8405944ea225ddeaca5039e2758f469f",
+  "prompts": {},
+  "sessions": {
+    "s_03cffac2e83e0d": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2a6dc-e928-71f0-b522-bee48c022f0b",
+        "model": "coteam/gpt-6.3-astra"
+      },
+      "human_author": "新愿 <wangleiyang.wly@digital-engine.com>"
+    },
+    "s_69bdc1fda1501e": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2a733-5288-7502-af3f-01fbce91a634",
+        "model": "keygate-secondary/gpt-6.3-astra"
+      },
+      "human_author": "新愿 <wangleiyang.wly@digital-engine.com>"
+    },
+    "s_75b514f34a3fc5": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2a77f-34a8-7833-8f52-696118024a10",
+        "model": "keygate-secondary/gpt-6.3-astra"
+      },
+      "human_author": "新愿 <wangleiyang.wly@digital-engine.com>"
+    },
+    "s_c9aeca999b7f4b": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2a6e5-f4fa-7120-a309-a6d2cf4fe78a",
+        "model": "keygate-secondary/gpt-6.3-astra"
+      },
+      "human_author": "新愿 <wangleiyang.wly@digital-engine.com>"
+    },
+    "s_f85e738e6071d5": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2a600-586a-7150-aa4e-327d0015baa1",
+        "model": "coteam/gpt-6.3-astra"
+      },
+      "human_author": "新愿 <wangleiyang.wly@digital-engine.com>"
+    }
+  },
+  "trace_turns": {
+    "t_026fbaa9c04e6c": 4,
+    "t_091054213baa00": 2,
+    "t_136927f5b81bd1": 1,
+    "t_14d8a84d72d320": 1,
+    "t_1b1d8ebc0f0dbb": 3,
+    "t_1e6f378a77c9df": 3,
+    "t_22c2f4495a1978": 2,
+    "t_2ecf08fc165622": 1,
+    "t_32c50fcb7b62f6": 2,
+    "t_35ceac8ff19d5c": 3,
+    "t_36d185a992efb9": 2,
+    "t_42bd58989bfa8a": 1,
+    "t_488c18aba162ae": 3,
+    "t_4fd0f0432e5957": 2,
+    "t_55ee74340f0c54": 2,
+    "t_59ccfaa3761c0e": 2,
+    "t_5c10e726240d58": 2,
+    "t_5c475b41b378b1": 3,
+    "t_5c967a38ad6468": 2,
+    "t_5f045382554862": 10,
+    "t_65633749a1f2b4": 2,
+    "t_731aa60e11da2a": 1,
+    "t_74b8676b2eaa5f": 1,
+    "t_7814e624a18198": 3,
+    "t_87a53900b52238": 3,
+    "t_8a3bf83b73072f": 3,
+    "t_8b381d720f7a87": 1,
+    "t_9d28ada6d97aa4": 3,
+    "t_ad63a6c75e6f8b": 3,
+    "t_b3b27d3b87a12a": 1,
+    "t_b85ab85744c785": 1,
+    "t_c90f41dbdc8a96": 2,
+    "t_d921d4bb350e02": 4,
+    "t_da719f2042dd64": 3,
+    "t_dd650450593b6c": 2,
+    "t_eb783438536798": 3,
+    "t_eff3492690d778": 1,
+    "t_f13bc29824ebbe": 1,
+    "t_f8649578f430c8": 3,
+    "t_fb577d452fc122": 3,
+    "t_fde686144b763f": 1
+  }
+}
