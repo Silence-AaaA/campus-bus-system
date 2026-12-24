@@ -23,15 +23,17 @@ public class LocalRuleIntentParser {
 
     private static final Pattern TIME_COLON = Pattern.compile("(早上|明早|今早|上午|清晨|中午|下午|傍晚|晚上|明晚|今晚|夜间|半夜)?\\s*(\\d{1,2})\\s*[:：]\\s*(\\d{2})");
     private static final Pattern TIME_CN = Pattern.compile("(早上|明早|今早|上午|清晨|中午|下午|傍晚|晚上|明晚|今晚|夜间|半夜)?\\s*([零一二两三四五六七八九十\\d]{1,3})\\s*点\\s*(半|一刻|三刻|\\d{1,2}分?)?");
-    private static final Pattern UNMATCHED_DEST = Pattern.compile("(?:去|到|往|想去|要去|回)\\s*([\\u4e00-\\u9fa5A-Za-z0-9]{2,8})");
+    private static final Pattern UNMATCHED_DEST = Pattern.compile("(?:去(?!掉)|到(?:达)?|往|回(?!程))\\s*([\\u4e00-\\u9fa5A-Za-z0-9]{2,12})");
+    private static final Pattern UNMATCHED_ORIGIN = Pattern.compile("(?:从|由)\\s*([\\u4e00-\\u9fa5A-Za-z0-9]{2,12}?)(?=出发|上车|怎么|去|到|往|回|[\\s，,。？?]|$)");
 
     private static final String[] ORIGIN_PREFIXES = {"从", "由", "起点", "出发地", "上车"};
-    private static final String[] DEST_PREFIXES = {"去", "到", "回", "往", "在", "想去", "要去", "终点", "目的地", "下车"};
+    private static final String[] DEST_PREFIXES = {"去", "到", "回", "往", "想去", "要去", "终点", "目的地", "下车"};
 
     private static final List<String> NON_STOP_DEST_WORDS = List.of(
             "上课", "有课", "开会", "办事", "吃晚饭", "吃午饭", "吃早饭", "免费", "前排", "后排",
             "靠窗", "过道", "今天", "明天", "后天", "上午", "下午", "晚上", "早上", "哪里", "哪儿",
-            "这里", "那里", "车站", "班车", "校车", "一下", "一点", "看看", "找找", "坐车"
+            "这里", "那里", "车站", "班车", "校车", "一下", "一点", "看看", "找找", "坐车",
+            "几点", "明早", "明晚", "星期", "周", "发车", "晚点", "早点", "去哪"
     );
 
     /**
@@ -86,9 +88,8 @@ public class LocalRuleIntentParser {
         extractSeatPreferences(text, intent);
 
         // 7. 未匹配地名检测（避免把用户说的陌生地方静默吞掉）
-        if (!intent.hasAnyEndpoint()) {
-            detectUnmatchedDest(text, lexicon, intent);
-        }
+        if (intent.getOriginStopName() == null) detectUnmatchedStop(text, UNMATCHED_ORIGIN, lexicon, intent);
+        if (intent.getDestStopName() == null) detectUnmatchedStop(text, UNMATCHED_DEST, lexicon, intent);
 
         return intent;
     }
@@ -104,14 +105,14 @@ public class LocalRuleIntentParser {
         String dest = null;
 
         for (CampusStopLexicon.MatchedMention m : mentions) {
-            String before = norm.substring(Math.max(0, m.start - 4), m.start);
+            String before = norm.substring(Math.max(0, m.start - 6), m.start).replaceFirst("(?:改成|改为|换成|换到|是)$", "");
             String after = norm.substring(m.end, Math.min(norm.length(), m.end + 4));
 
-            boolean looksOrigin = endsWithAny(before, ORIGIN_PREFIXES)
-                    || after.startsWith("出发") || after.startsWith("上车") || after.startsWith("走");
             boolean looksDest = endsWithAny(before, DEST_PREFIXES)
                     || after.startsWith("有课") || after.startsWith("上课") || after.startsWith("开会")
                     || after.startsWith("下车") || after.startsWith("办事");
+            boolean looksOrigin = endsWithAny(before, ORIGIN_PREFIXES) || (before.endsWith("在") && !looksDest)
+                    || after.startsWith("出发") || after.startsWith("上车") || after.startsWith("走");
 
             // 特殊句式：“在弘德楼有课，从西南门出发”
             if (looksOrigin && !looksDest) {
@@ -177,7 +178,8 @@ public class LocalRuleIntentParser {
             intent.setDateSpecified(true);
             return;
         }
-        if (containsAny(text, "今天", "今日", "今晚", "今早", "现在", "待会", "马上")) {
+        if (containsAny(text, "今天", "今日", "今晚", "今早", "待会", "马上")
+                || (text.contains("现在") && (intent.hasAnyEndpoint() || containsAny(text, "班车", "有车", "出发", "坐车", "现在呢")))) {
             intent.setDepartDate(today);
             intent.setDateSpecified(true);
             return;
@@ -231,20 +233,20 @@ public class LocalRuleIntentParser {
     }
 
     private void extractTimeWindow(String text, AiTripIntent intent) {
-        if (containsAny(text, "时间不限", "不限时间", "随便几点", "都可以")) {
+        if (containsAny(text, "时间不限", "不限时间", "随便几点", "几点都可以", "时间都可以", "取消时间限制")) {
             intent.setTimeWindowSpecified(true);
             return;
         }
 
         // 优先识别“早八”高频校园词
-        if (containsAny(text, "早八", "早8")) {
+        if (text.matches(".*早[八8](?!\\s*[点:：]).*")) {
             intent.setArriveBefore(LocalTime.of(8, 0));
             intent.setTimeWindowSpecified(true);
             return;
         }
 
         // 精确时刻解析（优先 HH:mm，再解析中文 X点半）
-        LocalTime exactTime = parseExactTime(text);
+        LocalTime exactTime = parseExactTime(text.replaceAll("[早晚前后]一点", ""));
         if (exactTime != null) {
             boolean isArriveIntent = containsAny(text, "前到", "之前到", "以前到", "前赶到", "有课", "上课", "开会", "签到", "到达", "点前");
             boolean isAfterIntent = containsAny(text, "以后", "之后", "以后出发", "后出发", "晚于", "往后", "以后有");
@@ -266,7 +268,7 @@ public class LocalRuleIntentParser {
         }
 
         // 粗粒度时段解析
-        if (containsAny(text, "早上", "清晨", "早晨", "早班", "一早", "上午")) {
+        if (containsAny(text, "明早", "今早", "早上", "清晨", "早晨", "早班", "一早", "上午")) {
             intent.setDepartAfter(LocalTime.of(6, 0));
             intent.setDepartBefore(LocalTime.of(12, 0));
             intent.setTimeWindowSpecified(true);
@@ -278,7 +280,7 @@ public class LocalRuleIntentParser {
             intent.setDepartAfter(LocalTime.of(12, 0));
             intent.setDepartBefore(LocalTime.of(18, 0));
             intent.setTimeWindowSpecified(true);
-        } else if (containsAny(text, "傍晚", "晚上", "晚班", "夜间", "夜里", "跨夜", "深夜")) {
+        } else if (containsAny(text, "明晚", "今晚", "傍晚", "晚上", "晚班", "夜间", "夜里", "跨夜", "深夜")) {
             intent.setDepartAfter(LocalTime.of(17, 30));
             intent.setDepartBefore(LocalTime.of(23, 59));
             intent.setTimeWindowSpecified(true);
@@ -342,12 +344,11 @@ public class LocalRuleIntentParser {
     }
 
     private void extractPricePreference(String text, AiTripIntent intent) {
-        if (containsAny(text, "免费", "不要钱", "0元", "0 元", "零元", "不花钱", "白嫖", "免票", "不限价格")) {
-            if (containsAny(text, "不要免费", "不限免费", "去掉免费", "取消免费", "付费也行", "收费也行", "花钱也行", "不用免费", "不限价格")) {
-                intent.setPreferFree(false);
-            } else {
-                intent.setPreferFree(true);
-            }
+        if (containsAny(text, "不要免费", "不限免费", "去掉免费", "取消免费", "付费也行", "收费也行", "花钱也行", "不用免费", "不限价格")) {
+            intent.setPreferFree(false);
+            intent.setPreferFreeSpecified(true);
+        } else if (containsAny(text, "免费", "不要钱", "0元", "0 元", "零元", "不花钱", "白嫖", "免票")) {
+            intent.setPreferFree(true);
             intent.setPreferFreeSpecified(true);
         }
     }
@@ -383,12 +384,13 @@ public class LocalRuleIntentParser {
         }
     }
 
-    private void detectUnmatchedDest(String text, CampusStopLexicon lexicon, AiTripIntent intent) {
-        Matcher m = UNMATCHED_DEST.matcher(text);
+    private void detectUnmatchedStop(String text, Pattern pattern, CampusStopLexicon lexicon, AiTripIntent intent) {
+        Matcher m = pattern.matcher(text);
         while (m.find()) {
-            String candidate = m.group(1).trim();
+            String candidate = m.group(1).replaceFirst("(?:怎么|如何|有没有|有免费|有车|可以吗|的车|的班车|吗|呢).*", "");
             if (candidate.length() < 2) continue;
-            if (NON_STOP_DEST_WORDS.stream().anyMatch(candidate::contains)) continue;
+            if (candidate.matches("[零一二两三四五六七八九十\\d]+(?:点|月|号|日|$).*")) continue;
+            if (NON_STOP_DEST_WORDS.stream().anyMatch(candidate::startsWith)) continue;
             if (lexicon.resolveExactOrAlias(candidate) == null) {
                 intent.getUnmatchedTerms().add(candidate);
                 break;

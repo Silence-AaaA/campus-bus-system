@@ -1,5 +1,6 @@
 package com.campusbus.dto;
 
+import com.campusbus.vo.AiPlanResponseVO.AiParsedIntentVO;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
@@ -18,6 +19,13 @@ public class AiPlanRequest {
     @Size(max = 8, message = "上下文最多保留 8 条")
     private List<ChatTurn> history;
 
+    private AiParsedIntentVO context;
+    private Long selectedRouteId;
+
+    public Long getSelectedRouteId() { return selectedRouteId; }
+    public void setSelectedRouteId(Long selectedRouteId) { this.selectedRouteId = selectedRouteId; }
+    public AiParsedIntentVO getContext() { return context; }
+    public void setContext(AiParsedIntentVO context) { this.context = context; }
     public String getMessage() { return message; }
     public void setMessage(String message) { this.message = message; }
     public List<ChatTurn> getHistory() { return history; }

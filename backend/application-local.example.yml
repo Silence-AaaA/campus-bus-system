@@ -1,0 +1,16 @@
+DB_USERNAME: ''
+DB_PASSWORD: ''
+JWT_SECRET: ''
+
+SERVER_PORT: 8080
+DB_URL: 'jdbc:mysql://localhost:3306/campus_bus?useUnicode=true&characterEncoding=utf8&serverTimezone=Asia/Shanghai&connectionTimeZone=%2B08:00&forceConnectionTimeZoneToSession=true&useSSL=false&allowPublicKeyRetrieval=true'
+
+MAIL_HOST: 'smtp.qq.com'
+MAIL_PORT: 465
+MAIL_USERNAME: ''
+MAIL_PASSWORD: ''
+
+AI_ENABLED: false
+AI_BASE_URL: 'https://dashscope.aliyuncs.com/compatible-mode/v1'
+AI_MODEL: 'qwen3.8-flash'
+AI_API_KEY: ''

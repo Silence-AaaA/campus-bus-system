@@ -15,7 +15,7 @@ public class AiPlanResponseVO {
     private String mode;
     /** 若配置了 LLM 但调用失败触发回退，说明原因 */
     private String fallbackNotice;
-    /** 结果状态：RECOMMENDED | ALTERNATIVE | NEED_CLARIFY | NO_MATCH */
+    /** 结果状态：RECOMMENDED | ALTERNATIVE | NETWORK_INFO | NEED_CLARIFY | NO_MATCH */
     private String status;
     /** 确定性生成的助手回复文案（零幻觉） */
     private String replyText;

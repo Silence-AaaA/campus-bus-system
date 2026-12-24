@@ -58,7 +58,14 @@ public class AiTripIntent {
      * 将本轮增量追问意图合并到历史意图之上（例如上一轮问“明早去弘德楼”，本轮只说“换成下午的”）。
      */
     public static AiTripIntent merge(AiTripIntent base, AiTripIntent delta) {
-        if (base == null) return delta;
+        if (base == null || !delta.unmatchedTerms.isEmpty()) return delta;
+        if (!delta.hasAnyEndpoint() && !delta.swapEndpoints && !delta.dateSpecified && !delta.timeWindowSpecified
+                && !delta.preferFreeSpecified && !delta.seatPrefsSpecified) return delta;
+        if (delta.swapEndpoints && (base.originStopName == null || base.destStopName == null)) {
+            delta.setNeedClarify(true);
+            delta.setClarifyQuestion("回程从哪一站出发，想在哪一站下车？");
+            return delta;
+        }
         AiTripIntent merged = new AiTripIntent();
 
         if (delta.isSwapEndpoints() && hasText(base.originStopName) && hasText(base.destStopName)) {
@@ -110,12 +117,17 @@ public class AiTripIntent {
             merged.preferFreeSpecified = base.preferFreeSpecified;
         }
 
+        merged.seatPrefs.addAll(base.seatPrefs);
+        merged.seatPrefsSpecified = base.seatPrefsSpecified || delta.seatPrefsSpecified;
         if (delta.isSeatPrefsSpecified()) {
-            merged.seatPrefs = new LinkedHashSet<>(delta.seatPrefs);
-            merged.seatPrefsSpecified = true;
-        } else {
-            merged.seatPrefs = new LinkedHashSet<>(base.seatPrefs);
-            merged.seatPrefsSpecified = base.seatPrefsSpecified;
+            if (delta.seatPrefs.isEmpty()) merged.seatPrefs.clear();
+            if (delta.seatPrefs.contains(SEAT_WINDOW) || delta.seatPrefs.contains(SEAT_AISLE)) {
+                merged.seatPrefs.removeAll(Set.of(SEAT_WINDOW, SEAT_AISLE));
+            }
+            if (delta.seatPrefs.contains(SEAT_FRONT) || delta.seatPrefs.contains(SEAT_BACK)) {
+                merged.seatPrefs.removeAll(Set.of(SEAT_FRONT, SEAT_BACK));
+            }
+            merged.seatPrefs.addAll(delta.seatPrefs);
         }
 
         merged.unmatchedTerms = new ArrayList<>(delta.unmatchedTerms);

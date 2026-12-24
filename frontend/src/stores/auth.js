@@ -1,6 +1,7 @@
 import { defineStore } from 'pinia'
 import { loginApi } from '@/api/auth'
 import { getMeApi } from '@/api/common'
+import { clearTripSession } from '@/utils/tripSession'
 
 const TOKEN_KEY = 'campus_bus_token'
 const USER_KEY = 'campus_bus_user'
@@ -31,6 +32,7 @@ export const useAuthStore = defineStore('auth', {
   actions: {
     async login(payload) {
       const data = await loginApi(payload)
+      clearTripSession()
       this.token = data.token
       this.user = data.user
       localStorage.setItem(TOKEN_KEY, data.token)
@@ -48,6 +50,7 @@ export const useAuthStore = defineStore('auth', {
       localStorage.setItem(USER_KEY, JSON.stringify(profile))
     },
     logout() {
+      clearTripSession()
       this.token = ''
       this.user = null
       localStorage.removeItem(TOKEN_KEY)

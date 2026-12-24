@@ -31,15 +31,19 @@
       <div class="map-modal-grid">
         <div class="map-pane">
           <div ref="mapEl" class="leaflet-canvas"></div>
+          <CampusFinder @locate="locate" />
           <div v-if="stops.length === 0" class="map-empty-overlay">
             该线路暂未配置途经站点
           </div>
           <!-- 悬浮式图例胶囊 -->
           <div class="floating-legend">
             <span class="legend-item"><i class="legend-dot start"></i>起点</span>
-            <span class="legend-item"><i class="legend-dot waypoint"></i>途经</span>
+            <span class="legend-item"><i class="legend-dot waypoint"></i>停靠</span>
             <span class="legend-item"><i class="legend-dot end"></i>终点</span>
+            <span v-if="segments.some(part => part.via.length)" class="legend-item"><i class="legend-dot via"></i>不停靠</span>
+            <span v-if="segments.some(part => part.schematic)">点线仅示站序</span>
           </div>
+          <button class="reset-view" @click="fitRoute">查看全线</button>
         </div>
 
         <div class="timeline-pane">
@@ -50,7 +54,7 @@
           <div v-if="stops.length === 0" class="empty-timeline">暂无站点数据</div>
           <ul v-else class="timeline-list">
             <li
-              v-for="stop in stops"
+              v-for="(stop, index) in stops"
               :key="stop.id"
               class="timeline-item"
               :class="{ active: activeStopId === stop.id }"
@@ -76,8 +80,8 @@
                   </span>
                 </div>
                 <div v-if="stop.boardingTip" class="tl-tip">{{ stop.boardingTip }}</div>
-                <div class="tl-coord mono-num">
-                  {{ Number(stop.longitude).toFixed(6) }}, {{ Number(stop.latitude).toFixed(6) }}
+                <div v-if="segments[index]?.via.length" class="tl-passing">
+                  途经不停靠：<button v-for="place in segments[index].via" :key="place.name" @click.stop="locate(place)">{{ place.name }}</button>
                 </div>
               </div>
             </li>
@@ -96,7 +100,9 @@ import { computed, onBeforeUnmount, ref } from 'vue'
 import L from 'leaflet'
 import { getRouteStopsApi } from '@/api/common'
 import { calcEtaText, formatTime, STOP_TYPE_META } from '@/utils/format'
-import { attachCampusLandmarks, createAmapStreetLayer, HIST_CAMPUS_CENTER, resolveRoutePolyline } from '@/utils/mapTiles'
+import { mapStop, routeSegments } from '@/utils/campusRoutes'
+import { attachCampusLandmarks, createAmapStreetLayer, drawRoads, HIST_CAMPUS_CENTER, locatePlace, stopTooltip } from '@/utils/mapTiles'
+import CampusFinder from './CampusFinder.vue'
 
 const props = defineProps({
   visible: { type: Boolean, default: false },
@@ -110,11 +116,13 @@ defineEmits(['update:visible'])
 const loading = ref(false)
 const routeInfo = ref(null)
 const stops = ref([])
+const segments = computed(() => routeSegments(routeInfo.value?.routeCode, stops.value))
 const tileFailed = ref(false)
 const activeStopId = ref(null)
 const mapEl = ref(null)
 
 let mapInstance = null
+let routeBounds
 let markersById = new Map()
 let stopsById = new Map()
 let errorCount = 0
@@ -182,7 +190,7 @@ async function handleOpened() {
   try {
     const data = await getRouteStopsApi(props.routeId)
     routeInfo.value = data
-    stops.value = Array.isArray(data?.stops) ? data.stops : []
+    stops.value = Array.isArray(data?.stops) ? data.stops.map(mapStop) : []
   } catch {
     routeInfo.value = null
     stops.value = []
@@ -204,8 +212,10 @@ function initMap() {
     zoom: 16,
     maxZoom: 19,
     minZoom: 11,
-    zoomControl: true
+    zoomSnap: 0.25,
+    zoomControl: false
   })
+  L.control.zoom({ position: 'topright', zoomInTitle: '放大', zoomOutTitle: '缩小' }).addTo(mapInstance)
 
   createAmapStreetLayer(() => {
     errorCount += 1
@@ -214,17 +224,18 @@ function initMap() {
     }
   }).addTo(mapInstance)
 
-  attachCampusLandmarks(mapInstance)
+  routeBounds = drawRoads(mapInstance, segments.value, '#215ef5')
+  attachCampusLandmarks(mapInstance, () => stops.value)
 
   markersById = new Map()
   stopsById = new Map()
-  const latLngs = []
   for (const stop of stops.value) {
+    if (stop.latitude == null || stop.longitude == null) continue
     const lat = Number(stop.latitude)
     const lng = Number(stop.longitude)
     if (Number.isNaN(lat) || Number.isNaN(lng)) continue
     const pt = [lat, lng]
-    latLngs.push(pt)
+    routeBounds.extend(pt)
 
     const eta = calcEtaText(props.departDate, props.departTime, stop.arriveOffsetMin)
     const tipHtml = stop.boardingTip
@@ -232,12 +243,7 @@ function initMap() {
       : ''
     const marker = L.marker(pt, { icon: buildMarkerIcon(stop, false) })
       .addTo(mapInstance)
-      .bindTooltip(escapeHtml(stop.stopName), {
-        permanent: true,
-        direction: stop.stopName?.includes('西南门') ? 'bottom' : stop.stopName?.includes('明德苑') ? 'left' : 'top',
-        offset: stop.stopName?.includes('西南门') ? [0, 8] : stop.stopName?.includes('明德苑') ? [-10, 0] : [0, -10],
-        className: 'stop-name-tooltip'
-      })
+      .bindTooltip(escapeHtml(stop.stopName), stopTooltip(stop))
       .bindPopup(
         `<strong style="color:#13203a;">${stop.stopOrder}. ${escapeHtml(stop.stopName)}</strong>` +
         `<div style="margin-top:2px;color:#215ef5;font-weight:600;">${escapeHtml(eta)}</div>` +
@@ -250,19 +256,21 @@ function initMap() {
     stopsById.set(stop.id, stop)
   }
 
-  if (latLngs.length >= 2) {
-    const roadPath = resolveRoutePolyline(routeInfo.value?.routeCode, latLngs)
-    // 白色衬底折线 + 蓝色主干线，严格贴合校内真实道路
-    L.polyline(roadPath, { color: '#FFFFFF', weight: 9, opacity: 0.94, lineJoin: 'round', lineCap: 'round' }).addTo(mapInstance)
-    L.polyline(roadPath, { color: '#215ef5', weight: 5, opacity: 0.98, lineJoin: 'round', lineCap: 'round' }).addTo(mapInstance)
-    mapInstance.fitBounds(L.latLngBounds(roadPath), { padding: [46, 46], maxZoom: 18 })
-  } else if (latLngs.length === 1) {
-    mapInstance.setView(latLngs[0], 17)
-  }
+  fitRoute()
 
   setTimeout(() => {
     mapInstance?.invalidateSize()
   }, 120)
+}
+
+function fitRoute() {
+  if (!mapInstance || !routeBounds?.isValid()) return
+  mapInstance.closePopup()
+  mapInstance.fitBounds(routeBounds, { padding: [68, 78], maxZoom: 17, animate: false })
+}
+
+function locate(place) {
+  locatePlace(mapInstance, place, stops.value)
 }
 
 function focusStop(stop) {
@@ -419,6 +427,9 @@ function destroyMap() {
 .legend-dot.end {
   background-color: #B91C1C;
 }
+
+.legend-dot.via { border: 2px solid var(--brand-blue); }
+.reset-view { position: absolute; right: 12px; bottom: 28px; z-index: 500; padding: 6px 10px; border: none; background: white; border-radius: 7px; color: var(--brand-blue); cursor: pointer; box-shadow: var(--shadow-sm); }
 
 .legend-divider {
   width: 1px;
@@ -588,11 +599,12 @@ function destroyMap() {
   color: var(--text-secondary);
 }
 
-.tl-coord {
-  margin-top: 3px;
-  font-size: 11px;
+.tl-passing {
+  margin-top: 6px;
+  font-size: 12px;
   color: var(--text-muted);
 }
+.tl-passing button { border: 0; padding: 0; margin-right: 6px; font: inherit; color: var(--brand-primary); background: none; cursor: pointer; }
 
 @media (max-width: 900px) {
   .map-modal-grid {

@@ -140,7 +140,6 @@ public class CampusStopLexicon {
         return canonicalStops.get(stopName);
     }
 
-    /** 将 LLM 或用户给出的原始站名安全对齐到 DB 真实站名；失败返回 null */
     public String resolveExactOrAlias(String raw) {
         if (raw == null || raw.isBlank()) return null;
         String trimmed = raw.trim();
@@ -150,11 +149,6 @@ public class CampusStopLexicon {
         String norm = normalize(trimmed);
         for (Map.Entry<String, String> entry : aliasEntries) {
             if (norm.equals(entry.getKey())) {
-                return entry.getValue();
-            }
-        }
-        for (Map.Entry<String, String> entry : aliasEntries) {
-            if (entry.getKey().length() >= 2 && (norm.contains(entry.getKey()) || entry.getKey().contains(norm) && norm.length() >= 2)) {
                 return entry.getValue();
             }
         }
@@ -176,9 +170,12 @@ public class CampusStopLexicon {
                 int idx = normText.indexOf(alias, fromIdx);
                 if (idx < 0) break;
                 int end = idx + alias.length();
+                String prefix = normText.substring(Math.max(0, idx - 3), idx);
+                boolean wrongCampus = (prefix.equals("东校区") && entry.getValue().startsWith("西校区"))
+                        || (prefix.equals("西校区") && entry.getValue().startsWith("东校区"));
                 if (!isOccupied(occupied, idx, end)) {
                     for (int i = idx; i < end; i++) occupied[i] = true;
-                    matches.add(new MatchedMention(idx, end, alias, entry.getValue()));
+                    if (!wrongCampus) matches.add(new MatchedMention(idx, end, alias, entry.getValue()));
                 }
                 fromIdx = end;
             }

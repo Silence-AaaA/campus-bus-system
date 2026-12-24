@@ -19,6 +19,7 @@ import java.util.Set;
  * 2. 语气自然、清爽、实在，像熟悉校内班车的靠谱同学——不油腻、不说客套废话、不卖萌过度。
  */
 public final class CampusToneFormatter {
+    static final int LONG_TRANSFER_MINUTES = 60;
     private static final DateTimeFormatter DT_PARSE = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm");
     private static final DateTimeFormatter HM_FMT = DateTimeFormatter.ofPattern("HH:mm");
 
@@ -51,15 +52,16 @@ public final class CampusToneFormatter {
         if (prefs.contains(AiTripIntent.SEAT_FRONT)) labels.add("前排");
         if (prefs.contains(AiTripIntent.SEAT_BACK)) labels.add("后排");
         if (prefs.contains(AiTripIntent.SEAT_WINDOW)) labels.add("靠窗");
-        if (prefs.contains(AiTripIntent.SEAT_AISLE)) labels.add("过道");
+        if (prefs.contains(AiTripIntent.SEAT_AISLE)) labels.add("靠过道");
         return String.join("", labels);
     }
 
     public static String buildSeatReason(String seatNo, int seatRow, String seatCol,
                                          Set<String> prefs, boolean isBackRegion, boolean isFrontRegion) {
         boolean isWindow = "A".equals(seatCol) || "D".equals(seatCol);
-        String pos = isWindow ? "靠窗" : "过道";
+        String pos = isWindow ? "靠窗" : "靠过道";
         String rowDesc = seatRow <= 2 ? "前排" : (isBackRegion ? "后排" : (isFrontRegion ? "靠前" : "第 " + seatRow + " 排"));
+        String choice = seatNo + "（" + rowDesc + pos + "）";
 
         if (prefs != null && !prefs.isEmpty()) {
             boolean wantWindow = prefs.contains(AiTripIntent.SEAT_WINDOW);
@@ -70,18 +72,11 @@ public final class CampusToneFormatter {
             boolean colHit = (!wantWindow && !wantAisle) || (wantWindow && isWindow) || (wantAisle && !isWindow);
             boolean rowHit = (!wantFront && !wantBack) || (wantFront && seatRow <= 3) || (wantBack && isBackRegion);
 
-            if (colHit && rowHit) {
-                return "已按偏好挑好" + rowDesc + pos + " " + seatNo;
+            if (!colHit || !rowHit) {
+                return "没找到完全符合偏好的座位，可以考虑 " + choice;
             }
-            if (colHit) {
-                return "你要的位置紧俏，先挑了同侧" + pos + " " + seatNo + "（" + rowDesc + "）";
-            }
-            if (rowHit) {
-                return "对应靠窗/过道暂缺，先挑了" + rowDesc + "的 " + seatNo + "（" + pos + "）";
-            }
-            return "符合偏好的座位暂时没有空位，推荐 " + seatNo + "（" + rowDesc + pos + "）";
         }
-        return "优先推荐" + rowDesc + pos + " " + seatNo + "，上下车和视野都比较舒服";
+        return "推荐 " + choice;
     }
 
     public static String buildDirectReason(AiTripLegVO leg, AiTripIntent intent, LocalDate today, boolean relaxedDate) {
@@ -93,7 +88,7 @@ public final class CampusToneFormatter {
             sb.append(friendlyDate(boardDT.toLocalDate(), today)).append(' ');
         }
         sb.append(boardDT.format(HM_FMT)).append(" 从").append(leg.getOriginStopName())
-                .append("上车，按时刻表 ");
+                .append("上车，预计 ");
         sb.append(tripTime(arriveDT, boardDT, today)).append(" 到").append(leg.getDestStopName());
 
         if (intent.getArriveBefore() != null) {
@@ -103,10 +98,10 @@ public final class CampusToneFormatter {
                 sb.append("，比 ").append(intent.getArriveBefore().format(HM_FMT))
                         .append(" 早到 ").append(buffer).append(" 分钟");
             } else if (buffer == 0) {
-                sb.append("，正好赶上，没有预留时间");
+                sb.append("，刚好到点，没留步行时间");
             } else {
-                sb.append("，会比 ").append(intent.getArriveBefore().format(HM_FMT))
-                        .append(" 晚约 ").append(friendlyWait((int) -buffer));
+                sb.append("，比 ").append(intent.getArriveBefore().format(HM_FMT))
+                        .append(" 晚 ").append(friendlyWait((int) -buffer));
             }
         } else {
             sb.append("，车程约 ").append(leg.getRideDurationMin()).append(" 分钟");
@@ -131,12 +126,11 @@ public final class CampusToneFormatter {
 
         StringBuilder sb = new StringBuilder();
         sb.append(friendlyDate(b1.toLocalDate(), today)).append(' ')
-                .append(b1.format(HM_FMT)).append(" 乘 ").append(leg1.getRouteCode())
-                .append("（").append(tripTime(a1, b1, today)).append(" 到").append(opt.getTransferStopName()).append("）")
-                .append("，同站等约 ").append(friendlyWait(opt.getTransferWaitMin() == null ? 0 : opt.getTransferWaitMin()))
-                .append(" 后转 ").append(leg2.getRouteCode())
-                .append("（").append(tripTime(b2, b1, today)).append(" 上车，")
-                .append(tripTime(a2, b1, today)).append(" 到").append(leg2.getDestStopName()).append("）");
+                .append(b1.format(HM_FMT)).append(" 从").append(leg1.getOriginStopName()).append("坐 ").append(leg1.getRouteCode())
+                .append("，").append(tripTime(a1, b1, today)).append(" 到").append(opt.getTransferStopName()).append("。")
+                .append("同站等约 ").append(friendlyWait((int) Duration.between(a1, b2).toMinutes()))
+                .append("，").append(tripTime(b2, b1, today)).append(" 转乘 ").append(leg2.getRouteCode())
+                .append("，预计 ").append(tripTime(a2, b1, today)).append(" 到").append(leg2.getDestStopName());
         return sb.toString();
     }
 
@@ -154,10 +148,10 @@ public final class CampusToneFormatter {
 
         if ("TRANSFER".equals(top.getType())) {
             if (intent.isPreferFree() && top.getTotalPrice().signum() > 0) {
-                sb.append("没有符合条件的免费方案，换乘共需 ").append(friendlyMoney(top.getTotalPrice())).append("：");
+                sb.append("没找到合适的免费班车，换乘共需 ").append(friendlyMoney(top.getTotalPrice())).append("。");
             }
             sb.append(top.getReason()).append("。两程需分别订票。");
-            if (top.getTransferWaitMin() != null && top.getTransferWaitMin() > 180) {
+            if (top.getTransferWaitMin() != null && top.getTransferWaitMin() > LONG_TRANSFER_MINUTES) {
                 sb.append("换乘等待较长，请确认时间是否合适。");
             }
             return sb.toString();
@@ -168,25 +162,24 @@ public final class CampusToneFormatter {
         LocalDateTime arriveDT = LocalDateTime.parse(leg.getArriveDateTime(), DT_PARSE);
         boolean relaxedDate = intent.isDateSpecified() && !leg.getDepartDate().equals(intent.getDepartDate());
         if (top.getWalkNote() != null) {
-            sb.append("没有找到直接匹配的站点班次，但帮你找到了邻近站方案：").append(top.getWalkNote()).append("。");
+            if (options.size() > 1 && options.get(1).getTransferWaitMin() != null) {
+                sb.append("坐到「").append(intent.getDestStopName()).append("」的换乘方案等待较长，需等约 ")
+                        .append(friendlyWait(options.get(1).getTransferWaitMin())).append("。");
+            }
+            sb.append("如果方便步行，").append(top.getWalkNote()).append("。");
         }
 
-        if (relaxedDate) {
-            sb.append(friendlyDate(intent.getDepartDate(), today)).append("暂时没有符合条件的可订班次");
+        if (relaxedDate || !intent.matchesTime(leg.getDepartDate(), boardDT, arriveDT)) {
+            sb.append(relaxedDate ? friendlyDate(intent.getDepartDate(), today) : "这个时段")
+                    .append("没有合适的可订班次");
             if (unavailableHint != null && !unavailableHint.isBlank()) {
                 sb.append("（").append(unavailableHint).append("）");
             }
-            sb.append("，先帮你看了最近能订的：");
-        } else if (!intent.matchesTime(leg.getDepartDate(), boardDT, arriveDT)) {
-            sb.append("你指定的时间段内没找到完全匹配的班次");
-            if (unavailableHint != null && !unavailableHint.isBlank()) {
-                sb.append("（").append(unavailableHint).append("）");
-            }
-            sb.append("，放宽时段后最接近的是这班：");
+            sb.append("。可以考虑这班：");
         } else if (intent.isPreferFree() && leg.getPrice().signum() > 0) {
-            sb.append("没有符合条件的免费班次，付费备选是：");
-        } else {
-            sb.append("帮你挑好了：");
+            sb.append("没找到合适的免费班车，可以考虑这班：");
+        } else if (intent.getOriginStopName() == null || intent.getDestStopName() == null) {
+            sb.append("先给你看个例子：");
         }
 
         sb.append(shortLegSummary(leg, boardDT, arriveDT, today));
@@ -195,23 +188,22 @@ public final class CampusToneFormatter {
             LocalDateTime deadline = LocalDateTime.of(leg.getDepartDate(), intent.getArriveBefore());
             long buffer = Duration.between(arriveDT, deadline).toMinutes();
             if (buffer > 0) {
-                sb.append("，赶 ").append(intent.getArriveBefore().format(HM_FMT))
-                        .append(" 还有 ").append(buffer).append(" 分钟缓冲");
+                sb.append("，还有 ").append(buffer).append(" 分钟缓冲");
             } else if (buffer < 0) {
-                sb.append("，比你要求的时间晚 ").append(friendlyWait((int) -buffer));
+                sb.append("，比 ").append(intent.getArriveBefore().format(HM_FMT)).append(" 晚 ").append(friendlyWait((int) -buffer));
             } else {
-                sb.append("，正好赶上，没有预留时间");
+                sb.append("，刚好到点，没留步行时间");
             }
         }
-        if (leg.getRecommendedSeat() != null) {
-            sb.append("，推荐座号 ").append(leg.getRecommendedSeat().getSeatNo());
-        }
         sb.append("。");
+        if (leg.getSeatReason() != null && !intent.getSeatPrefs().isEmpty()) {
+            sb.append(leg.getSeatReason()).append("。");
+        }
 
         if (intent.getOriginStopName() == null) {
-            sb.append("你没说上车站，这里先按").append(leg.getOriginStopName()).append("上车算的。");
+            sb.append("你在哪一站上车？");
         } else if (intent.getDestStopName() == null) {
-            sb.append("你没说下车站，这里先按到").append(leg.getDestStopName()).append("算的。");
+            sb.append("你想在哪一站下车？");
         }
         return sb.toString();
     }
@@ -219,9 +211,8 @@ public final class CampusToneFormatter {
     private static String shortLegSummary(AiTripLegVO leg, LocalDateTime boardDT, LocalDateTime arriveDT, LocalDate today) {
         String arrivePart = tripTime(arriveDT, boardDT, today);
         return friendlyDate(boardDT.toLocalDate(), today) + " "
-                + boardDT.format(HM_FMT) + " "
-                + leg.getRouteCode() + "（" + leg.getOriginStopName() + " → " + leg.getDestStopName()
-                + "，预计 " + arrivePart + " 到，"
-                + friendlyMoney(leg.getPrice()) + "）";
+                + boardDT.format(HM_FMT) + " 从" + leg.getOriginStopName() + "坐 "
+                + leg.getRouteCode() + "（" + friendlyMoney(leg.getPrice()) + "），预计 "
+                + arrivePart + " 到" + leg.getDestStopName();
     }
 }

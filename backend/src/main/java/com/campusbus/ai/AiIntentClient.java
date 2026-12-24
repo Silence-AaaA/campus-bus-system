@@ -2,6 +2,7 @@ package com.campusbus.ai;
 
 import com.campusbus.config.AiProperties;
 import com.campusbus.dto.AiPlanRequest;
+import com.campusbus.vo.AiPlanResponseVO.AiParsedIntentVO;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ArrayNode;
@@ -19,6 +20,7 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
 import java.time.format.DateTimeFormatter;
+import java.time.format.ResolverStyle;
 import java.time.format.TextStyle;
 import java.util.List;
 import java.util.Locale;
@@ -41,7 +43,7 @@ public class AiIntentClient {
             AiTripIntent.SEAT_BACK
     );
     private static final DateTimeFormatter DATE_FMT = DateTimeFormatter.ofPattern("yyyy-MM-dd");
-    private static final DateTimeFormatter TIME_FMT = DateTimeFormatter.ofPattern("HH:mm");
+    private static final DateTimeFormatter TIME_FMT = DateTimeFormatter.ofPattern("HH:mm").withResolverStyle(ResolverStyle.STRICT);
 
     private final AiProperties aiProperties;
     private final LocalRuleIntentParser localRuleParser;
@@ -59,27 +61,72 @@ public class AiIntentClient {
                 .build();
     }
 
-    public ParseResult parse(String message,
-                             List<AiPlanRequest.ChatTurn> history,
-                             CampusStopLexicon lexicon,
-                             LocalDateTime now) {
-        if (!aiProperties.isLlmConfigured()) {
-            AiTripIntent fallback = localRuleParser.parseWithHistory(message, history, lexicon, now);
-            return new ParseResult("LOCAL_RULE", fallback, null);
+    public ParseResult parse(AiPlanRequest request, CampusStopLexicon lexicon, LocalDateTime now) {
+        AiTripIntent previous = restoreContext(request.getContext(), lexicon, now.toLocalDate());
+        String message = request.getMessage();
+        List<AiPlanRequest.ChatTurn> history = request.getHistory();
+        if (history != null) {
+            for (int index = history.size() - 1; index >= 0; index--) {
+                var turn = history.get(index);
+                if (turn != null && "user".equalsIgnoreCase(turn.getRole()) && CampusNetworkQuery.matches(turn.getContent())) {
+                    int start = index + 1;
+                    if (start < history.size() && history.get(start) != null && "assistant".equalsIgnoreCase(history.get(start).getRole())) start++;
+                    history = history.subList(start, history.size());
+                    break;
+                }
+            }
         }
+        if (previous != null && previous.getOriginStopName() == null && previous.getDestStopName() != null) {
+            String origin = lexicon.resolveExactOrAlias(message);
+            if (origin != null) {
+                previous.setOriginStopName(origin);
+                return new ParseResult("LOCAL_RULE", previous, null);
+            }
+        }
+        String notice = null;
+        if (aiProperties.isLlmConfigured()) {
+            try {
+                AiTripIntent delta = invokeLlmForIntent(message, history, previous, lexicon, now);
+                return new ParseResult("LLM", AiTripIntent.merge(previous, delta), null);
+            } catch (Exception ex) {
+                log.warn("AI LLM 意图解析失败，自动回退至本地规则引擎: {}", ex.getMessage());
+                notice = "当前智能语义接口暂不可用，已自动切换为本地规则解析。";
+            }
+        }
+        AiTripIntent intent = previous == null
+                ? localRuleParser.parseWithHistory(message, history, lexicon, now)
+                : AiTripIntent.merge(previous, localRuleParser.parseSingle(message, lexicon, now));
+        return new ParseResult("LOCAL_RULE", intent, notice);
+    }
 
-        try {
-            AiTripIntent llmIntent = invokeLlmForIntent(message, history, lexicon, now);
-            return new ParseResult("LLM", llmIntent, null);
-        } catch (Exception ex) {
-            log.warn("AI LLM 意图解析失败，自动回退至本地规则引擎: {}", ex.getMessage());
-            AiTripIntent fallback = localRuleParser.parseWithHistory(message, history, lexicon, now);
-            return new ParseResult("LOCAL_RULE", fallback, "当前智能语义接口暂不可用，已自动切换为本地规则解析。");
+    private AiTripIntent restoreContext(AiParsedIntentVO context, CampusStopLexicon lexicon, LocalDate today) {
+        if (context == null) return null;
+        AiTripIntent previous = new AiTripIntent();
+        if (lexicon.isValidStop(context.getOriginStopName())) previous.setOriginStopName(context.getOriginStopName());
+        if (lexicon.isValidStop(context.getDestStopName())) previous.setDestStopName(context.getDestStopName());
+        LocalDate date = context.getDepartDate();
+        if (date != null && !date.isBefore(today) && !date.isAfter(today.plusDays(30))) {
+            previous.setDepartDate(date);
+            previous.setDateSpecified(true);
         }
+        previous.setDepartAfter(safeParseTime(context.getDepartAfter()));
+        previous.setDepartBefore(safeParseTime(context.getDepartBefore()));
+        previous.setArriveBefore(safeParseTime(context.getArriveBefore()));
+        previous.setTimeWindowSpecified(previous.hasTimeConstraint());
+        previous.setPreferFree(context.isPreferFree());
+        previous.setPreferFreeSpecified(context.isPreferFree());
+        if (context.getSeatPrefs() != null) {
+            for (String pref : context.getSeatPrefs()) {
+                if (pref != null && ALLOWED_SEAT_PREFS.contains(pref)) previous.getSeatPrefs().add(pref);
+            }
+            previous.setSeatPrefsSpecified(!previous.getSeatPrefs().isEmpty());
+        }
+        return previous;
     }
 
     private AiTripIntent invokeLlmForIntent(String message,
                                             List<AiPlanRequest.ChatTurn> history,
+                                            AiTripIntent previous,
                                             CampusStopLexicon lexicon,
                                             LocalDateTime now) throws Exception {
         String endpoint = normalizeEndpoint(aiProperties.getBaseUrl());
@@ -94,7 +141,17 @@ public class AiIntentClient {
         ArrayNode messages = body.putArray("messages");
         ObjectNode sysMsg = messages.addObject();
         sysMsg.put("role", "system");
-        sysMsg.put("content", buildSystemPrompt(lexicon, now));
+        String prompt = buildSystemPrompt(lexicon, now);
+        if (previous != null) {
+            prompt += """
+                    【当前出行条件】从 %s 到 %s，日期 %s，出发区间 %s 至 %s，到达截止 %s，偏好免费 %s，座位偏好 %s。
+                    以此为准，历史对话仅用于理解指代，不要把推荐班次当成乘客的新要求。只输出本轮修改的条件，未提及的字段填 null，座位填 []。
+                    例如“那后天呢”只更新日期；“改成靠窗”只填 WINDOW；“回程”设 swap_endpoints 为 true。只有明确取消免费限制才填 prefer_free=false。
+                    """.formatted(previous.getOriginStopName(), previous.getDestStopName(), previous.getDepartDate(),
+                    previous.getDepartAfter(), previous.getDepartBefore(), previous.getArriveBefore(),
+                    previous.isPreferFree(), previous.getSeatPrefs());
+        }
+        sysMsg.put("content", prompt);
 
         if (history != null && !history.isEmpty()) {
             int maxTurns = Math.max(0, aiProperties.getMaxHistoryTurns()) * 2;
@@ -168,14 +225,17 @@ public class AiIntentClient {
                   "depart_after": "HH:mm" | null,
                   "depart_before": "HH:mm" | null,
                   "arrive_before": "HH:mm" | null,
-                  "prefer_free": boolean,
+                  "prefer_free": boolean | null,
                   "seat_prefs": Array<"WINDOW" | "AISLE" | "FRONT" | "BACK">,
+                  "clear_time": boolean,
+                  "clear_seat": boolean,
                   "swap_endpoints": boolean,
                   "unmatched_terms": Array<string>,
                   "need_clarify": boolean,
                   "clarify_question": string | null
                 }
                 说明：若乘客表达“某时刻有课/开会/前赶到”，应填入 arrive_before；若表达“下午/晚点出发”，填入 depart_after/depart_before。
+                只有明确要求不限时间、座位不限时才分别设 clear_time、clear_seat 为 true。
                 clarify_question 若需追问，使用自然简短、靠谱的校园助手口吻，不超过 40 字。
                 """.formatted(
                 now.format(DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm")),
@@ -220,7 +280,9 @@ public class AiIntentClient {
         LocalTime departAfter = safeParseTime(nullableText(node, "depart_after"));
         LocalTime departBefore = safeParseTime(nullableText(node, "depart_before"));
         LocalTime arriveBefore = safeParseTime(nullableText(node, "arrive_before"));
-        if (departAfter != null || departBefore != null || arriveBefore != null) {
+        if (node.path("clear_time").asBoolean(false)) {
+            intent.setTimeWindowSpecified(true);
+        } else if (departAfter != null || departBefore != null || arriveBefore != null) {
             intent.setDepartAfter(departAfter);
             intent.setDepartBefore(departBefore);
             intent.setArriveBefore(arriveBefore);
@@ -233,7 +295,9 @@ public class AiIntentClient {
         }
 
         JsonNode prefsNode = node.path("seat_prefs");
-        if (prefsNode.isArray()) {
+        if (node.path("clear_seat").asBoolean(false)) {
+            intent.setSeatPrefsSpecified(true);
+        } else if (prefsNode.isArray()) {
             for (JsonNode p : prefsNode) {
                 String val = p.asText("").trim().toUpperCase(Locale.ROOT);
                 if (ALLOWED_SEAT_PREFS.contains(val)) {

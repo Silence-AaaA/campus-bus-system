@@ -259,7 +259,8 @@ import {
   updateStopApi
 } from '@/api/admin'
 import { formatMoney, STOP_TYPE_META } from '@/utils/format'
-import { attachCampusLandmarks, createAmapStreetLayer, HIST_CAMPUS_CENTER, resolveRoutePolyline } from '@/utils/mapTiles'
+import { mapStop, routeSegments } from '@/utils/campusRoutes'
+import { attachCampusLandmarks, createAmapStreetLayer, drawRoads, HIST_CAMPUS_CENTER } from '@/utils/mapTiles'
 import RouteMapModal from '@/components/RouteMapModal.vue'
 
 const loading = ref(false)
@@ -489,7 +490,7 @@ function initPickerMap() {
     if (tileErrors >= 2) drawer.tileFailed = true
   }).addTo(pickerMap)
 
-  attachCampusLandmarks(pickerMap)
+  refreshLabels = attachCampusLandmarks(pickerMap, () => drawer.stops.map(mapStop))
 
   stopLayerGroup = L.layerGroup().addTo(pickerMap)
   pickerMap.on('click', (e) => {
@@ -518,16 +519,21 @@ function placePreviewMarker(lat, lng) {
   previewMarker = L.marker([lat, lng], { icon }).addTo(pickerMap)
 }
 
+let refreshLabels
+
 function renderPickerMarkers() {
   if (!pickerMap || !stopLayerGroup) return
   stopLayerGroup.clearLayers()
-  const latLngs = []
-  for (const s of drawer.stops) {
+  const stops = drawer.stops.map(mapStop)
+  const segments = routeSegments(drawer.route?.routeCode, stops)
+  const bounds = drawRoads(stopLayerGroup, segments, '#215ef5')
+  for (const s of stops) {
+    if (s.latitude == null || s.longitude == null) continue
     const lat = Number(s.latitude)
     const lng = Number(s.longitude)
     if (Number.isNaN(lat) || Number.isNaN(lng)) continue
     const pt = [lat, lng]
-    latLngs.push(pt)
+    bounds.extend(pt)
     const cls = STOP_TYPE_META[s.stopType]?.className || 'waypoint'
     const icon = L.divIcon({
       className: '',
@@ -542,20 +548,15 @@ function renderPickerMarkers() {
       className: 'stop-name-tooltip'
     }).addTo(stopLayerGroup)
   }
-  if (latLngs.length >= 2) {
-    const roadPath = resolveRoutePolyline(drawer.route?.routeCode, latLngs)
-    L.polyline(roadPath, { color: '#FFFFFF', weight: 8, opacity: 0.92, lineJoin: 'round', lineCap: 'round' }).addTo(stopLayerGroup)
-    L.polyline(roadPath, { color: '#215ef5', weight: 4.5, opacity: 0.96, lineJoin: 'round', lineCap: 'round' }).addTo(stopLayerGroup)
-    pickerMap.fitBounds(L.latLngBounds(roadPath), { padding: [40, 40], maxZoom: 18 })
-  } else if (latLngs.length === 1) {
-    pickerMap.setView(latLngs[0], 17)
-  }
+  if (bounds.isValid()) pickerMap.fitBounds(bounds, { padding: [62, 55], maxZoom: 17 })
+  refreshLabels()
 }
 
 function destroyPickerMap() {
   if (pickerMap) {
     pickerMap.remove()
     pickerMap = null
+  refreshLabels = null
   }
   previewMarker = null
   stopLayerGroup = null

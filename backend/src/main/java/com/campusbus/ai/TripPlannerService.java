@@ -51,45 +51,42 @@ public class TripPlannerService {
     }
 
     public AiPlanResponseVO plan(Long passengerId, AiPlanRequest request) {
+        List<RouteWithStopsVO> routes = routeMapper.selectEnabledRoutesWithStops();
+        CampusStopLexicon lexicon = new CampusStopLexicon(routes);
+        AiPlanResponseVO resp = new AiPlanResponseVO();
+        if (lexicon.getAllStopNames().isEmpty()) {
+            resp.setMode("LOCAL_RULE");
+            resp.setStatus("NO_MATCH");
+            resp.setReplyText("目前没有已启用且配置了站点的班车线路。");
+            return resp;
+        }
+        if (CampusNetworkQuery.matches(request.getMessage())) {
+            return CampusNetworkQuery.answer(request, routes, lexicon);
+        }
+
         LocalDateTime now = scheduleMapper.selectNow();
         if (now == null) {
             now = LocalDateTime.now();
         }
         LocalDate today = now.toLocalDate();
 
-        List<RouteWithStopsVO> routes = routeMapper.selectEnabledRoutesWithStops();
-        CampusStopLexicon lexicon = new CampusStopLexicon(routes);
-
-        AiIntentClient.ParseResult parsed = aiIntentClient.parse(
-                request.getMessage(),
-                request.getHistory(),
-                lexicon,
-                now
-        );
+        AiIntentClient.ParseResult parsed = aiIntentClient.parse(request, lexicon, now);
         AiTripIntent intent = parsed.intent();
 
-        AiPlanResponseVO resp = new AiPlanResponseVO();
         resp.setMode(parsed.mode());
         resp.setFallbackNotice(parsed.fallbackNotice());
         resp.setIntent(toIntentVO(intent, today));
 
-        if (routes == null || routes.isEmpty()) {
-            resp.setStatus("NO_MATCH");
-            resp.setReplyText("目前系统里还没有已启用的班车线路，稍后再来看看或者联系管理员排班吧。");
-            return resp;
-        }
-
-        // 未提及任何有效起终点
-        if (!intent.hasAnyEndpoint()) {
+        if (intent.isNeedClarify() || !intent.hasAnyEndpoint() || !intent.getUnmatchedTerms().isEmpty()) {
             resp.setStatus(intent.getUnmatchedTerms().isEmpty() ? "NEED_CLARIFY" : "NO_MATCH");
             if (!intent.getUnmatchedTerms().isEmpty()) {
                 String unknown = String.join("、", intent.getUnmatchedTerms());
                 String availableStops = String.join("、", lexicon.getAllStopNames());
-                resp.setReplyText("暂未找到「" + unknown + "」这个站点，目前开通的站点有：" + availableStops + "。你可以从里面选一个再问我。");
+                resp.setReplyText("没找到「" + unknown + "」。你指的是下面哪个站？\n" + availableStops);
             } else if (intent.getClarifyQuestion() != null && !intent.getClarifyQuestion().isBlank()) {
                 resp.setReplyText(intent.getClarifyQuestion());
             } else {
-                resp.setReplyText("你想从哪儿出发、去哪个站，大概几点前到？直接说一句话就行，比如「明早 8 点半去信工院，从西南门走」。");
+                resp.setReplyText("我可以帮你查班车、选座位。你想从哪儿出发，去哪个站？");
             }
             resp.setQuickReplies(buildDiscoveryQuickReplies(routes, lexicon));
             return resp;
@@ -131,6 +128,12 @@ public class TripPlannerService {
         }
 
         resp.setStatus("NO_MATCH");
+        String directionProblem = CampusNetworkQuery.directionProblem(routes, intent);
+        if (directionProblem != null) {
+            resp.setReplyText(directionProblem);
+            resp.setQuickReplies(List.of("有哪些站点？", "有哪些线路？"));
+            return resp;
+        }
         StringBuilder msg = new StringBuilder();
         msg.append("暂时没查到");
         if (intent.getOriginStopName() != null && intent.getDestStopName() != null) {
@@ -144,9 +147,14 @@ public class TripPlannerService {
         if (direct.unavailableSummary != null && !direct.unavailableSummary.isBlank()) {
             msg.append("（").append(direct.unavailableSummary).append("）");
         }
-        msg.append("。可以试着换个日期或取消时间/免费限制再找找看。");
+        msg.append("。要换一天试试吗？");
         resp.setReplyText(msg.toString());
-        resp.setQuickReplies(List.of("不限时间再看看", "去掉免费限制", "反过来找回程"));
+        List<String> suggestions = new ArrayList<>();
+        suggestions.add(today.plusDays(1).equals(requested) ? "那后天呢？" : "那明天呢？");
+        if (intent.hasTimeConstraint()) suggestions.add("不限时间再看看");
+        if (intent.isPreferFree()) suggestions.add("去掉免费限制");
+        if (intent.getOriginStopName() != null && intent.getDestStopName() != null) suggestions.add("反过来找回程");
+        resp.setQuickReplies(suggestions);
         return resp;
     }
 
@@ -161,7 +169,15 @@ public class TripPlannerService {
                 transfers = searchTransferOptions(routes, schedulesByRoute, intent, false);
             }
             if (!transfers.isEmpty()) {
-                return transfers.stream().limit(3).map(trip -> materializeTransferOption(trip, today, intent)).toList();
+                List<AiTripOptionVO> options = new ArrayList<>();
+                ScoredTransfer best = transfers.get(0);
+                if (best.waitMin > CampusToneFormatter.LONG_TRANSFER_MINUTES && intent.getArriveBefore() == null) {
+                    walkFromNearbyStop(routes, schedulesByRoute, lexicon, intent, today, best).stream()
+                            .findFirst().ifPresent(options::add);
+                }
+                transfers.stream().limit(3 - options.size()).map(trip -> materializeTransferOption(trip, today, intent))
+                        .forEach(options::add);
+                return options;
             }
         }
         if (!direct.scored.isEmpty()) {
@@ -307,14 +323,25 @@ public class TripPlannerService {
             }
         }
 
+        return walkFromNearbyStop(routes, schedulesByRoute, lexicon, intent, today, null);
+    }
+
+    private List<AiTripOptionVO> walkFromNearbyStop(List<RouteWithStopsVO> routes,
+                                                    Map<Long, List<ScheduleVO>> schedulesByRoute,
+                                                    CampusStopLexicon lexicon, AiTripIntent intent,
+                                                    LocalDate today, ScoredTransfer transfer) {
         if (intent.getDestStopName() != null) {
             for (CampusStopLexicon.NearbyStop near : lexicon.findNearbyStops(intent.getDestStopName(), MAX_WALK_METERS)) {
                 DirectSearchOutcome out = searchDirectOptions(
                         routes, schedulesByRoute, intent, intent.getOriginStopName(), near.stopName
                 );
-                if (!out.scored.isEmpty()) {
-                    String note = near.stopName + "距" + intent.getDestStopName() + "直线约 " + near.distanceMeters + " 米，下车步行很快就能到";
-                    return out.scored.stream().limit(2)
+                var matches = out.scored.stream().filter(option -> transfer == null || (option.match == DirectMatch.EXACT
+                        && option.candidate.boardDT.toLocalDate().equals(transfer.leg1.boardDT.toLocalDate())
+                        && option.candidate.arriveDT.isBefore(transfer.leg2.arriveDT)
+                        && option.candidate.rideMin < transfer.totalMin)).limit(2).toList();
+                if (!matches.isEmpty()) {
+                    String note = near.stopName + "距" + intent.getDestStopName() + "直线约 " + near.distanceMeters + " 米，实际步行距离以道路为准";
+                    return matches.stream()
                             .map(sc -> materializeDirectOption(sc, intent, today, note))
                             .toList();
                 }
@@ -402,7 +429,7 @@ public class TripPlannerService {
         AiTripOptionVO opt = new AiTripOptionVO();
         opt.setOptionId("T-" + tr.leg1.schedule.getId() + "-" + tr.leg2.schedule.getId());
         opt.setType("TRANSFER");
-        opt.setApproximate(tr.waitMin > 180);
+        opt.setApproximate(tr.waitMin > CampusToneFormatter.LONG_TRANSFER_MINUTES);
         opt.setTitle("经「" + tr.transferStopName + "」换乘 1 次 · " + tr.leg1.route.getRouteCode() + " → " + tr.leg2.route.getRouteCode());
         opt.setTransferStopName(tr.transferStopName);
         opt.setTransferWaitMin(tr.waitMin);
@@ -414,7 +441,7 @@ public class TripPlannerService {
         tags.add("1次换乘");
         if (tr.totalPrice.compareTo(BigDecimal.ZERO) == 0) tags.add("全程免费");
         if (intent.isPreferFree() && tr.totalPrice.signum() > 0) tags.add("付费备选");
-        if (tr.waitMin > 180) tags.add("等待较长");
+        if (tr.waitMin > CampusToneFormatter.LONG_TRANSFER_MINUTES) tags.add("等待较长");
         opt.setTags(tags);
         opt.setReason(CampusToneFormatter.buildTransferReason(opt, today));
         return opt;
@@ -581,7 +608,7 @@ public class TripPlannerService {
             replies.add("反过来怎么坐？");
             replies.add("时间不限再看看");
         }
-        if (!options.isEmpty() && replies.size() < 3 && intent.getOriginStopName() != null && intent.getDestStopName() != null) {
+        if (!isTransfer && !options.isEmpty() && replies.size() < 3 && intent.getOriginStopName() != null && intent.getDestStopName() != null) {
             replies.add("反过来找回程");
         }
         return replies.stream().limit(3).toList();

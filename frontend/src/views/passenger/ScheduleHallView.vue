@@ -29,7 +29,7 @@
       </form>
 
       <div class="workbench">
-        <TripMap :title="matches.length ? '校园线路图' : '其他线路'" :trip="activeTrip" selectable @station="setStation">
+        <TripMap :title="matches.length ? '校园线路图' : '其他线路'" :trip="activeTrip" :overview-stops="overviewStops" selectable @station="setStation">
           <div class="line-tabs">
             <button v-for="line in routes" :key="line.id" :style="{ '--color': line.routeColor }" :title="line.routeName"
               :aria-pressed="line.id === activeTrip?.routeId" @click="chooseRoute(line)">{{ line.routeCode }}</button>
@@ -92,8 +92,10 @@ const descending = ref(false)
 const page = ref(1)
 const pageSize = 6
 const palette = ['#215ef5', '#7f55df', '#dc7526', '#2875b1']
-const stations = computed(() => [...new Set(routes.value.flatMap(route => route.stops.map(stop => stop.stopName)))])
+const overviewStops = computed(() => routes.value.flatMap(route => route.stops))
+const stations = computed(() => [...new Set(overviewStops.value.map(stop => stop.stopName))])
 let request = 0
+let loadedDate
 
 function segment(line, start, end) {
   const stops = line.stops
@@ -141,7 +143,7 @@ function resetPage() {
 function search(routeId) {
   query.value = { ...form, routeId }
   resetPage()
-  reload()
+  reload(loadedDate === form.date)
 }
 
 function swap() {
@@ -175,19 +177,20 @@ function setStation(field, stop) {
   search(route.id)
 }
 
-async function reload() {
+async function reload(background = false) {
   const current = ++request
   const { date } = query.value
-  const routeId = matches.value.length === 1 ? matches.value[0].routeId : undefined
-  loading.value = true
+  loading.value = background !== true
   failed.value = false
   try {
-    const data = matches.value.length ? await getDailySchedules(date, routeId) : []
+    const data = await getDailySchedules(date)
     if (current !== request) return
     schedules.value = data
+    loadedDate = date
     page.value = Math.min(page.value, Math.ceil(trips.value.length / pageSize) || 1)
   } catch {
     if (current !== request) return
+    loadedDate = undefined
     schedules.value = []
     failed.value = true
   } finally {
@@ -221,6 +224,7 @@ onMounted(init)
 .hero h1 { margin: 0 0 4px; color: #0e244a; font-size: 31px; }
 .hall { position: relative; margin-top: -30px; }
 .finder { display: grid; grid-template-columns: 1fr auto 1fr 1fr auto; gap: 18px; padding: 19px 25px; align-items: center; box-shadow: 0 7px 25px #2647750a; }
+.finder .el-button.is-circle:active { transform: none; }
 .field { min-width: 0; }
 .field > span { display: flex; align-items: center; gap: 7px; color: var(--text-muted); font-size: 13px; }
 .field span > i:not(.el-icon) { width: 10px; height: 10px; border-radius: 50%; border: 3px solid var(--brand-primary); }
@@ -230,8 +234,8 @@ onMounted(init)
 .field :deep(.el-input) { width: 100%; font-size: 16px; }
 .field :deep(.el-input__prefix) { display: none; }
 .field :deep(.el-input__inner) { font-weight: 600; }
-.finder .search { height: 46px; padding-inline: 30px; font-size: 16px; border-radius: 11px; }
-.workbench { display: grid; grid-template-columns: 1.22fr 1fr; gap: 20px; align-items: start; margin-top: 22px; --map-height: 313px; }
+.finder .search { width: 150px; height: 46px; font-size: 16px; border-radius: 11px; }
+.workbench { display: grid; grid-template-columns: 1.22fr 1fr; gap: 20px; margin-top: 22px; --map-height: 313px; }
 .line-tabs { display: flex; gap: 5px; overflow-x: auto; margin-left: auto; }
 .line-tabs button, .times { border: none; background: none; cursor: pointer; color: inherit; }
 .line-tabs button { padding: 6px 8px; border-radius: 7px; font-weight: 600; }

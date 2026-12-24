@@ -304,6 +304,211 @@ class AiTripAssistantTests {
     }
 
     @Test
+    void testFollowUpWithIntentOnlyKeepsTripAcrossChanges() {
+        LocalDateTime now = LocalDateTime.of(2026, 12, 22, 10, 0);
+        LocalDate tomorrow = now.toLocalDate().plusDays(1);
+        LocalDate nextDay = tomorrow.plusDays(1);
+        var schedules = List.of(
+                schedule(1L, 1L, "R001", tomorrow, LocalTime.of(8, 0), BigDecimal.ZERO, 2, true, false, false),
+                schedule(2L, 1L, "R001", nextDay, LocalTime.of(8, 0), BigDecimal.ZERO, 2, true, false, false),
+                schedule(3L, 2L, "R002", nextDay, LocalTime.of(14, 0), BigDecimal.ZERO, 2, true, false, false));
+        var seats = List.of(seat(2L, 201L, "01A", 1, "A", "AVAILABLE"),
+                seat(2L, 202L, "01B", 1, "B", "AVAILABLE"));
+        var service = createService(now, buildSampleRoutes(), schedules, seats);
+        var request = new AiPlanRequest();
+        request.setMessage("明天从西南门去弘德楼，8:30 前到，想坐前排靠窗的免费班车");
+        var first = service.plan(100L, request);
+
+        request.setContext(first.getIntent());
+        request.setMessage("那后天呢？");
+        var rescheduled = service.plan(100L, request);
+        assertEquals(nextDay, rescheduled.getIntent().getDepartDate());
+        assertEquals("08:30", rescheduled.getIntent().getArriveBefore());
+        assertTrue(rescheduled.getIntent().isPreferFree());
+        var outbound = rescheduled.getOptions().get(0).getLegs().get(0);
+        assertEquals(2L, outbound.getScheduleId());
+        assertEquals("01A", outbound.getRecommendedSeat().getSeatNo());
+
+        request.setContext(rescheduled.getIntent());
+        request.setMessage("换成靠过道");
+        var changed = service.plan(100L, request);
+        assertTrue(changed.getIntent().getSeatPrefs().contains(AiTripIntent.SEAT_FRONT));
+        assertFalse(changed.getIntent().getSeatPrefs().contains(AiTripIntent.SEAT_WINDOW));
+        assertEquals("01B", changed.getOptions().get(0).getLegs().get(0).getRecommendedSeat().getSeatNo());
+
+        request.setContext(changed.getIntent());
+        request.setMessage("下午返程呢？");
+        var returning = service.plan(100L, request);
+        assertEquals("东校区弘德楼", returning.getIntent().getOriginStopName());
+        assertEquals("西校区西南门", returning.getIntent().getDestStopName());
+        assertNull(returning.getIntent().getArriveBefore());
+        assertEquals("12:00", returning.getIntent().getDepartAfter());
+        assertEquals(3L, returning.getOptions().get(0).getLegs().get(0).getScheduleId());
+    }
+
+    @Test
+    void testBareStopCompletesOriginAndUnknownFollowUpDoesNotRepeatTrip() {
+        LocalDateTime now = LocalDateTime.of(2026, 12, 22, 10, 0);
+        var bus = schedule(1L, 1L, "R001", now.toLocalDate().plusDays(1), LocalTime.of(8, 0),
+                BigDecimal.ZERO, 2, true, false, false);
+        var service = createService(now, buildSampleRoutes(), List.of(bus), List.of());
+        var request = new AiPlanRequest();
+        request.setMessage("明早去弘德楼");
+        var first = service.plan(100L, request);
+        assertTrue(first.getReplyText().contains("哪一站上车"));
+        request.setContext(first.getIntent());
+        request.setMessage("西南门");
+        var complete = service.plan(100L, request);
+        assertEquals("西校区西南门", complete.getIntent().getOriginStopName());
+        assertEquals("东校区弘德楼", complete.getIntent().getDestStopName());
+        assertEquals("RECOMMENDED", complete.getStatus());
+        request.setContext(complete.getIntent());
+        request.setMessage("改去火星广场");
+        var unknown = service.plan(100L, request);
+        assertEquals("NO_MATCH", unknown.getStatus());
+        assertTrue(unknown.getOptions().isEmpty());
+    }
+
+    @Test
+    void testInvalidContextDoesNotIntroduceUnknownStopsOrSeats() {
+        var service = createService(LocalDateTime.of(2026, 12, 22, 10, 0), buildSampleRoutes(), List.of(), List.of());
+        var context = new AiPlanResponseVO.AiParsedIntentVO();
+        context.setOriginStopName("火星广场");
+        context.setDestStopName("东校区弘德楼");
+        context.setSeatPrefs(List.of("INVALID", AiTripIntent.SEAT_WINDOW));
+        var request = new AiPlanRequest();
+        request.setContext(context);
+        request.setMessage("那后天呢？");
+        var intent = service.plan(100L, request).getIntent();
+        assertNull(intent.getOriginStopName());
+        assertEquals("东校区弘德楼", intent.getDestStopName());
+        assertEquals(List.of(AiTripIntent.SEAT_WINDOW), intent.getSeatPrefs());
+    }
+
+    @Test
+    void stationListAfterReverseTripDoesNotRepeatTheSearch() {
+        var now = LocalDateTime.of(2026, 12, 24, 10, 0);
+        var tomorrow = now.toLocalDate().plusDays(1);
+        var routes = buildSampleRoutes();
+        var service = createService(now, routes, List.of(
+                schedule(5L, 3L, "R003", tomorrow, LocalTime.of(19, 0), BigDecimal.ZERO, 19, true, false, false),
+                schedule(6L, 2L, "R002", tomorrow, LocalTime.of(21, 0), BigDecimal.ONE, 15, true, false, false)), List.of());
+        var request = new AiPlanRequest();
+        request.setMessage("明天从明德苑怎么去综合训练馆？");
+        var outbound = service.plan(100L, request);
+        assertEquals("西校区第一餐厅", outbound.getOptions().get(0).getLegs().get(0).getDestStopName());
+        assertTrue(outbound.getOptions().get(0).getWalkNote().contains("175 米"));
+        assertEquals(118, outbound.getOptions().get(1).getTransferWaitMin());
+        assertTrue(outbound.getReplyText().contains("等待较长"));
+
+        request.setContext(outbound.getIntent());
+        request.setMessage("反过来怎么坐？");
+        var reverse = service.plan(100L, request);
+        assertEquals("NO_MATCH", reverse.getStatus());
+        assertEquals("西校区综合训练馆", reverse.getIntent().getOriginStopName());
+        assertTrue(reverse.getReplyText().contains("东校区明德苑"));
+        assertTrue(reverse.getReplyText().contains("始发站"));
+        assertFalse(reverse.getReplyText().contains("换一天"));
+
+        request.setContext(reverse.getIntent());
+        for (String question : List.of("现在都有哪些站点", "班车站点都有哪些？", "一共有多少个站？", "列出所有停靠点")) {
+            request.setMessage(question);
+            var result = service.plan(100L, request);
+            assertEquals("NETWORK_INFO", result.getStatus(), question);
+            assertTrue(result.getOptions().isEmpty());
+            assertNull(result.getIntent().getOriginStopName());
+            assertNull(result.getIntent().getDepartDate());
+            assertTrue(result.getReplyText().contains("9 个站"));
+            for (String name : new CampusStopLexicon(routes).getAllStopNames()) {
+                assertTrue(result.getReplyText().contains(name));
+                assertEquals(result.getReplyText().indexOf(name), result.getReplyText().lastIndexOf(name));
+            }
+        }
+    }
+
+    @Test
+    void networkQueriesUseEnabledRoutesAndRespectDirection() {
+        var now = LocalDateTime.of(2026, 12, 24, 10, 0);
+        var service = createService(now, buildSampleRoutes(), List.of(), List.of());
+        var request = new AiPlanRequest();
+        request.setMessage("东校区有哪些站？");
+        var east = service.plan(100L, request).getReplyText();
+        assertTrue(east.contains("东校区明德苑"));
+        assertTrue(east.contains("东校区弘德楼"));
+        assertFalse(east.contains("西校区"));
+
+        request.setMessage("现在有哪些线路？");
+        var lines = service.plan(100L, request).getReplyText();
+        assertTrue(lines.contains("R001"));
+        assertTrue(lines.contains("R002"));
+        assertTrue(lines.contains("R003"));
+
+        request.setMessage("r003 途经哪些站点？");
+        var route = service.plan(100L, request).getReplyText();
+        assertTrue(route.contains("东校区明德苑 → 西校区食品学院 → 西校区第一餐厅 → 西校区校医院"));
+        assertFalse(route.contains("西校区图书馆"));
+        request.setMessage("R999有哪些站点？");
+        assertEquals("NO_MATCH", service.plan(100L, request).getStatus());
+
+        request.setMessage("从食品学院可以直达哪些站？");
+        var next = service.plan(100L, request).getReplyText();
+        assertTrue(next.contains("西校区综合训练馆"));
+        assertTrue(next.contains("西校区校医院"));
+        assertFalse(next.contains("东校区明德苑"));
+        assertFalse(next.contains("东校区弘德楼"));
+
+        request.setSelectedRouteId(2L);
+        request.setMessage("这班车沿途经过哪些站？");
+        var selected = service.plan(100L, request).getReplyText();
+        assertTrue(selected.contains("R002"));
+        assertFalse(selected.contains("R003"));
+        request.setMessage("有哪些站点能上车？");
+        var boarding = service.plan(100L, request).getReplyText();
+        assertTrue(boarding.contains("东校区明德苑"));
+        assertFalse(boarding.contains("西校区校医院"));
+        request.setMessage("有哪些站点能下车？");
+        var alighting = service.plan(100L, request).getReplyText();
+        assertFalse(alighting.contains("东校区明德苑"));
+        assertTrue(alighting.contains("西校区校医院"));
+
+        request.setMessage("从西南门出发有哪些线路？");
+        var outgoing = service.plan(100L, request).getReplyText();
+        assertTrue(outgoing.contains("R001"));
+        assertFalse(outgoing.contains("R002"));
+        request.setMessage("能到明德苑的线路有哪些？");
+        assertEquals("NO_MATCH", service.plan(100L, request).getStatus());
+        request.setMessage("明德苑是站点吗？");
+        assertTrue(service.plan(100L, request).getReplyText().contains("R003"));
+    }
+
+    @Test
+    void unrelatedAndPartiallyMatchedQueriesDoNotReuseOldStops() {
+        var now = LocalDateTime.of(2026, 12, 24, 10, 0);
+        var bus = schedule(1L, 1L, "R001", now.toLocalDate().plusDays(1), LocalTime.of(8, 0),
+                BigDecimal.ZERO, 2, true, false, false);
+        var service = createService(now, buildSampleRoutes(), List.of(bus), List.of());
+        var request = new AiPlanRequest();
+        request.setMessage("我在西南门，想去弘德楼");
+        var first = service.plan(100L, request);
+        assertEquals("RECOMMENDED", first.getStatus());
+        request.setContext(first.getIntent());
+        request.setMessage("你能做什么？");
+        assertEquals("NEED_CLARIFY", service.plan(100L, request).getStatus());
+        for (String question : List.of("从西南门去火星广场", "从火星广场到弘德楼", "去火星广场有免费班车吗？")) {
+            request.setMessage(question);
+            var unknown = service.plan(100L, request);
+            assertEquals("NO_MATCH", unknown.getStatus());
+            assertTrue(unknown.getOptions().isEmpty());
+            assertTrue(unknown.getReplyText().contains("火星广场"));
+        }
+        request.setMessage("从西南门去东校区图书馆");
+        var wrongCampus = service.plan(100L, request);
+        assertEquals("NO_MATCH", wrongCampus.getStatus());
+        assertTrue(wrongCampus.getReplyText().contains("东校区图书馆"));
+        assertNull(wrongCampus.getIntent().getDestStopName());
+    }
+
+    @Test
     void testUnknownStopNoHallucination() {
         LocalDateTime now = LocalDateTime.of(2026, 12, 22, 10, 0);
         TripPlannerService service = createService(now, buildSampleRoutes(), List.of(), List.of());

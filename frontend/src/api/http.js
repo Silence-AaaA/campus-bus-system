@@ -1,5 +1,6 @@
 import axios from 'axios'
 import { ElMessage } from 'element-plus'
+import { clearTripSession } from '@/utils/tripSession'
 
 const http = axios.create({
   baseURL: '/api',
@@ -30,6 +31,7 @@ http.interceptors.response.use(
     const status = error.response?.status
     const serverMsg = error.response?.data?.message
     if (status === 401) {
+      clearTripSession()
       localStorage.removeItem('campus_bus_token')
       localStorage.removeItem('campus_bus_user')
       const currentPath = window.location.pathname

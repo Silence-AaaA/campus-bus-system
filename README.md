@@ -1,5 +1,27 @@
 # 校园班车订票管理系统
 
+## 快速启动（Windows）
+
+首次运行请先完成下方第 1～3 节的配置。日常启动时，确认 MySQL 正在运行，在项目根目录打开两个 PowerShell 窗口。
+
+**窗口 A · 后端**
+
+```powershell
+cd backend
+mvn "-Dspring-boot.run.profiles=local" spring-boot:run
+```
+
+**窗口 B · 前端**
+
+```powershell
+cd frontend
+npm.cmd run dev
+```
+
+打开 http://localhost:5173 。若端口变化，以窗口 B 的 `Local` 地址为准。
+
+## 项目说明
+
 基于 **Spring Boot 3.5 + MyBatis 3.0.5 + MySQL 8.0.16+ + Vue 3 + Vite + Element Plus + Leaflet（高德瓦片 / GCJ-02）** 实现的前后端分离校园班车订票与运营管理系统，严格对齐 [系统分析.md](./系统分析.md)（7 张表、7 个 `ON DELETE RESTRICT` 外键、2 类角色、8 个核心视图、全量 CRUD 及 3 类必考原生 SQL）。
 
 ## 目录结构
@@ -33,22 +55,20 @@ $env:MYSQL_PWD = "你的MySQL密码"
 
 ## 2. 启动后端服务
 
-默认配置：`DB_URL=jdbc:mysql://localhost:3306/campus_bus?...`、`DB_USERNAME=root`、`DB_PASSWORD=123456`、`SERVER_PORT=8080`。可通过环境变量覆盖：
+**首次配置**：在 `backend` 目录中复制 `application-local.example.yml`，将副本命名为 `application-local.yml`。已有此文件时直接编辑，不要覆盖。
+
+- 必填：`DB_USERNAME`、`DB_PASSWORD` 填本机 MySQL 账号和密码，`JWT_SECRET` 填自行生成的随机密钥（至少 32 字节）。数据库默认连接 `localhost:3306/campus_bus`，地址不同时修改 `DB_URL`。
+- 注册验证码：`MAIL_USERNAME` 填发件邮箱，`MAIL_PASSWORD` 填 SMTP 授权码。使用预置账号可留空。
+- 外部模型：按服务商要求填写 `AI_BASE_URL`、`AI_MODEL`、`AI_API_KEY`，再将 `AI_ENABLED` 设为 `true`。默认使用本地规则。
+
+**启动后端**：确认 MySQL 服务已启动，在项目根目录打开 Windows PowerShell，执行：
 
 ```powershell
-cd d:\demo\backend
-$env:JAVA_HOME = "D:\APPS\JDK17"
-$env:DB_PASSWORD = "123456"
-$env:JWT_SECRET = "请替换为至少32字节的自定义密钥"
-# QQ 邮箱注册验证码发信配置（需在 QQ 邮箱设置中开启 POP3/SMTP 服务并获取 16 位授权码）
-$env:MAIL_HOST = "smtp.qq.com"
-$env:MAIL_PORT = "465"
-$env:MAIL_USERNAME = "你的QQ邮箱@qq.com"
-$env:MAIL_PASSWORD = "你的16位SMTP授权码"
-# 可选，默认与 MAIL_USERNAME 一致
-# $env:MAIL_FROM = "你的QQ邮箱@qq.com"
-& "D:\APPS\apache-maven-3.10.3\bin\mvn.cmd" spring-boot:run
+cd backend
+mvn "-Dspring-boot.run.profiles=local" spring-boot:run
 ```
+
+Spring Boot 自动读取 `backend/application-local.yml`，无须在终端设置数据库账号和密码。修改配置后重启后端。提交或打包时只保留示例文件，排除 `application-local.yml`。
 
 运行后端集成测试：
 
@@ -59,10 +79,12 @@ $env:JAVA_HOME = "D:\APPS\JDK17"
 
 ## 3. 启动前端服务
 
+在项目根目录另开 PowerShell 窗口。仅首次安装或依赖变化时需要执行 `npm.cmd ci`。
+
 ```powershell
-cd d:\demo\frontend
-npm install
-npm run dev
+cd frontend
+npm.cmd ci
+npm.cmd run dev
 ```
 
 访问 `http://localhost:5173`（Vite 已配置 `/api` 代理至 `http://localhost:8080`）。
